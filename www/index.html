@@ -1,0 +1,2379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Responder Wallet — CE, Certs &amp; Exposure</title>
+<style>
+/* ===== Mergify Design Standard v1 — kit tokens (verbatim) ===== */
+/* Mergify Design Standard v1 — tokens.css
+   Single source of design tokens for HTML/WebView apps and web artifacts.
+   Dark-first: dark palette is the default; light is an explicit opt-in via
+   [data-theme="light"] on <html>. Never hard-code colors/spacing in app CSS —
+   reference these variables. Values follow Material 3 roles + M3 Expressive
+   shape/type direction, hand-tuned for Jim's dark premium apps (PepVault pilot).
+   Source basis: https://m3.material.io (color roles, type scale, shape scale,
+   motion tokens) — see ../../RESEARCH.md. */
+
+:root {
+  /* ---- Color (dark-first, M3 roles) ---- */
+  --bg:            #0b1017;  /* background */
+  --surface:       #111927;  /* surface */
+  --surface-1:     #16202f;  /* surface-container-low */
+  --surface-2:     #1b2839;  /* surface-container */
+  --surface-3:     #22334a;  /* surface-container-high */
+  --on-surface:    #e6eef7;  /* on-surface */
+  --on-variant:    #9db0c5;  /* on-surface-variant */
+  --outline:       #2c3e55;  /* outline-variant */
+  --primary:       #2dd4bf;  /* teal accent (fleet accent) */
+  --primary-ink:   #062a26;  /* text on primary */
+  --primary-dim:   rgba(45, 212, 191, .14);
+  --accent-grad:   linear-gradient(135deg, #14b8a6, #2dd4bf 55%, #67e8f9);
+  --success:       #34d399;
+  --warning:       #fbbf24;
+  --danger:        #f87171;
+  --danger-dim:    rgba(248, 113, 113, .13);
+  --scrim:         rgba(3, 7, 12, .62);
+
+  /* ---- Spacing (4pt scale) ---- */
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px;
+  --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px;
+  --page-pad: var(--sp-4);
+  --tap-min: 44px; /* minimum touch target */
+
+  /* ---- Radius (M3 shape scale, Expressive leans larger) ---- */
+  --r-xs: 4px; --r-sm: 8px; --r-md: 12px; --r-lg: 16px;
+  --r-xl: 20px; --r-2xl: 28px; --r-full: 999px;
+
+  /* ---- Elevation (shadow levels 1–3, dark-tuned) ---- */
+  --el-1: 0 1px 2px rgba(0,0,0,.35), 0 1px 6px rgba(0,0,0,.22);
+  --el-2: 0 4px 10px rgba(0,0,0,.38), 0 2px 4px rgba(0,0,0,.25);
+  --el-3: 0 10px 28px rgba(0,0,0,.5),  0 4px 8px rgba(0,0,0,.3);
+
+  /* ---- Type scale (M3 roles, system font stack — offline safe) ---- */
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial, sans-serif;
+  --fs-display: 28px; --lh-display: 34px;
+  --fs-title:   20px; --lh-title:   26px;
+  --fs-heading: 16px; --lh-heading: 22px;
+  --fs-body:    15px; --lh-body:    21px;
+  --fs-label:   13px; --lh-label:   18px;
+  --fs-caption: 12px; --lh-caption: 16px;
+
+  /* ---- Motion ----
+     Durations follow M3: short 50–200ms (micro), medium 250–400ms (screens),
+     long 450–600ms (large surfaces). Product UI in this fleet: stay ≤300ms
+     except sheets/hero moments. Animate transform + opacity ONLY. */
+  --dur-1: 90ms;   /* press feedback */
+  --dur-2: 160ms;  /* chips, toggles, small fades */
+  --dur-3: 240ms;  /* screen transitions, list items */
+  --dur-4: 320ms;  /* sheets, container transforms */
+  --dur-5: 480ms;  /* hero / success moments only */
+  /* M3 easings (official web conversions, m3.material.io/styles/motion) */
+  --ease-standard:        cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized:      cubic-bezier(0.2, 0, 0, 1);
+  --ease-emph-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-emph-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  /* Spring approximations. True M3 Expressive springs are physics
+     (spatial default: dampingRatio 0.8 / stiffness 380; fast: 0.6 / 800) —
+     CSS cannot run them, so these cubic-beziers approximate the feel:
+     a slight overshoot for spatial moves, none for fades/color. */
+  --ease-spring:        cubic-bezier(0.34, 1.35, 0.44, 1);  /* spatial, gentle overshoot */
+  --ease-spring-snappy: cubic-bezier(0.3, 1.6, 0.5, 1);     /* fast spatial */
+  --ease-out:           cubic-bezier(0, 0, 0.2, 1);
+  --ease-in-out:        cubic-bezier(0.4, 0, 0.2, 1);
+
+  --nav-h: 64px; /* fixed bottom navigation height */
+}
+
+[data-theme="light"] {
+  --bg: #f4f7fa; --surface: #ffffff; --surface-1: #eef3f8;
+  --surface-2: #e5edf4; --surface-3: #d9e4ef;
+  --on-surface: #12202f; --on-variant: #4d627a; --outline: #c3d2e0;
+  --primary: #0d9488; --primary-ink: #ffffff;
+  --primary-dim: rgba(13, 148, 136, .12);
+  --scrim: rgba(18, 32, 47, .45);
+  --el-1: 0 1px 2px rgba(18,32,47,.08), 0 1px 6px rgba(18,32,47,.06);
+  --el-2: 0 4px 10px rgba(18,32,47,.1), 0 2px 4px rgba(18,32,47,.07);
+  --el-3: 0 10px 28px rgba(18,32,47,.16), 0 4px 8px rgba(18,32,47,.09);
+}
+
+/* ---- Responder Wallet token overrides (app seed: responder red) ----
+   The original light theme is converted to the standard's dark-first
+   palette; every original hue is re-expressed as an M3 role/token here. */
+:root{color-scheme:dark;
+  --primary:#e2483d; --primary-ink:#ffffff;
+  --accent-grad:linear-gradient(135deg, #b3232a, #e2483d 55%, #f0836f);
+  --header-grad:linear-gradient(160deg, #8f1d22, #5f1216 60%, #2b0a0c);
+  --header-ink:#ffe9e7;
+  --success-dim:rgba(52, 211, 153, .12);
+  --warning-dim:rgba(251, 191, 36, .12);
+  --success-ink:#052e22; --warning-ink:#3d2b00; --ink-on-color:#ffffff;
+  --warn-strong:#e07b24; --danger-deep:#641e22;
+  --fs-input:16px}
+
+/* ===== kit motion.css (verbatim, incl. reduced-motion gate) ===== */
+/* Mergify Design Standard v1 — motion.css
+   Rules (non-negotiable):
+   1. Animate transform + opacity ONLY (compositor-friendly, 60fps).
+      Never animate width/height/top/left/margin in product UI.
+   2. Every animation below is disabled by the prefers-reduced-motion block
+      at the bottom. That block is part of the standard — never ship
+      motion.css without it.
+   3. Durations/easings come from tokens.css. No ad-hoc timings. */
+
+.screen { animation: screen-in var(--dur-3) var(--ease-emph-decelerate) both; }
+@keyframes screen-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.screen-exit { animation: screen-out var(--dur-2) var(--ease-emph-accelerate) both; }
+@keyframes screen-out {
+  from { opacity: 1; transform: translateY(0); }
+  to   { opacity: 0; transform: translateY(-6px); }
+}
+
+/* Card / list item entrance (stagger by setting --i per item in JS/HTML) */
+.rise { animation: rise var(--dur-3) var(--ease-emph-decelerate) both;
+        animation-delay: calc(var(--i, 0) * 35ms); }
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px) scale(.99); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* List item states used by the FLIP animator (transitions.js) */
+.flip-item { transition: transform var(--dur-3) var(--ease-spring),
+                        opacity  var(--dur-2) var(--ease-standard); }
+.flip-enter { opacity: 0; transform: translateY(10px) scale(.98); }
+.flip-leave { opacity: 0; transform: scale(.96); position: absolute; }
+
+/* Press feedback: every tappable gets this class or is a .btn/.chip */
+.pressable { transition: transform var(--dur-1) var(--ease-out),
+                         opacity var(--dur-1) var(--ease-out); }
+.pressable:active { transform: scale(.97); opacity: .88; }
+
+/* Chip / toggle selection */
+.chip { transition: background-color var(--dur-2) var(--ease-standard),
+                    color var(--dur-2) var(--ease-standard),
+                    transform var(--dur-1) var(--ease-out); }
+.chip:active { transform: scale(.95); }
+
+/* Progress / depletion bar: JS sets --val (0–100); width is set via
+   transform scaleX so we never animate width. Bar element is full-width,
+   transform-origin left. */
+.bar-fill { transform-origin: left center;
+            transition: transform var(--dur-4) var(--ease-spring),
+                        background-color var(--dur-3) var(--ease-standard); }
+
+/* Count-up numbers get a subtle pop when the value changes */
+.pop { animation: pop var(--dur-3) var(--ease-spring) both; }
+@keyframes pop {
+  0% { transform: scale(1); } 40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+/* Skeleton shimmer (loading placeholders). Transform-only shimmer:
+   a highlight band translating across a muted block. */
+.skeleton { position: relative; overflow: hidden; background: var(--surface-2);
+            border-radius: var(--r-md); min-height: 18px; }
+.skeleton::after { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 30%,
+    rgba(255,255,255,.08) 50%, transparent 70%);
+  transform: translateX(-100%); animation: shimmer 1.3s var(--ease-in-out) infinite; }
+@keyframes shimmer { to { transform: translateX(100%); } }
+
+/* Success check: draw-in circle + tick (SVG stroke-dashoffset is a paint
+   property, used ONLY for this one signature mark — keep it small). */
+.success-check { width: 56px; height: 56px; }
+.success-check circle, .success-check path {
+  fill: none; stroke: var(--success); stroke-width: 3; stroke-linecap: round;
+  stroke-linejoin: round; }
+.success-check circle { stroke-dasharray: 151; stroke-dashoffset: 151;
+  animation: draw var(--dur-4) var(--ease-out) forwards; }
+.success-check path { stroke-dasharray: 40; stroke-dashoffset: 40;
+  animation: draw var(--dur-3) var(--dur-2) var(--ease-out) forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+
+/* View Transitions API (transitions.js uses document.startViewTransition).
+   Same-document transitions are Baseline 2025 (Chrome 111+, Safari 18+,
+   Firefox 144+). Fallback without the API = instant swap, still correct. */
+::view-transition-old(root) { animation: vt-out var(--dur-2) var(--ease-emph-accelerate) both; }
+::view-transition-new(root) { animation: vt-in var(--dur-3) var(--ease-emph-decelerate) both; }
+@keyframes vt-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes vt-in  { from { opacity: 0; transform: translateY(10px); } }
+
+/* Sheet entrance */
+.sheet { animation: sheet-in var(--dur-4) var(--ease-spring) both; }
+@keyframes sheet-in {
+  from { opacity: .6; transform: translateY(48px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.toast { animation: toast-in var(--dur-3) var(--ease-spring) both; }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(16px) scale(.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ---- MANDATORY reduced-motion gate — do not remove ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
+}
+/* ===== Responder Wallet app CSS — kit tokens only (print block exempt: paper output) ===== */
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:var(--font);background:var(--bg);color:var(--on-surface);
+  font-size:var(--fs-body);line-height:var(--lh-body)}
+.wrap{max-width:560px;margin:0 auto;padding:0 var(--page-pad)
+  calc(var(--nav-h) + var(--sp-6) + env(safe-area-inset-bottom, 0px))}
+header{background:var(--header-grad);color:var(--header-ink);padding:var(--sp-4) var(--page-pad) var(--sp-3);
+  box-shadow:var(--el-1)}
+header .wrap{padding-bottom:0}
+h1{font-size:var(--fs-title);line-height:var(--lh-title);letter-spacing:-.01em;margin:0;
+  display:flex;align-items:center;gap:var(--sp-2)}
+h1 svg{width:24px;height:24px;flex:none}
+header p{margin:4px 0 10px;color:var(--header-ink);opacity:.85;font-size:var(--fs-label)}
+.privacy{background:var(--success-dim);border:1px solid var(--success);color:var(--on-surface);
+  border-radius:var(--r-md);padding:var(--sp-3);font-size:var(--fs-label);margin:var(--sp-3) 0;font-weight:600}
+.card{background:var(--surface-1);border:1px solid var(--outline);border-radius:var(--r-xl);
+  padding:var(--sp-4);margin:var(--sp-3) 0;box-shadow:var(--el-1)}
+.card h2{margin:0 0 8px;font-size:var(--fs-heading);line-height:var(--lh-heading)}
+.card h3{margin:14px 0 6px;font-size:var(--fs-heading);line-height:var(--lh-heading)}
+label{display:block;font-size:var(--fs-label);font-weight:600;margin:10px 0 4px;color:var(--on-variant)}
+input,select,textarea{width:100%;padding:10px var(--sp-3);border:1px solid var(--outline);
+  border-radius:var(--r-md);font-size:var(--fs-input);background:var(--surface);color:var(--on-surface);
+  min-height:var(--tap-min);
+  transition:border-color var(--dur-2) var(--ease-standard)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--primary);outline-offset:1px;border-color:transparent}
+textarea{min-height:64px}
+.row{display:flex;gap:10px}.row>div{flex:1}
+.check{display:flex;align-items:center;gap:8px;font-weight:500;margin:8px 0;color:var(--on-surface)}
+.check input{width:auto;min-height:0;accent-color:var(--primary)}
+.checks{display:flex;flex-wrap:wrap;gap:6px 14px}
+button.btn{background:var(--accent-grad);color:var(--primary-ink);border:none;border-radius:var(--r-full);
+  padding:12px 16px;font-size:var(--fs-body);font-weight:700;cursor:pointer;width:100%;margin-top:var(--sp-3);
+  min-height:var(--tap-min);
+  transition:transform var(--dur-1) var(--ease-out), opacity var(--dur-1) var(--ease-out)}
+button.btn:active{transform:scale(.97);opacity:.9}
+button.btn.secondary{background:var(--surface-2);color:var(--on-surface);border:1px solid var(--outline)}
+button.btn.dark{background:var(--surface-3);color:var(--on-surface);border:1px solid var(--outline)}
+.small-btn{padding:6px 12px;font-size:var(--fs-label);font-weight:600;border-radius:var(--r-full);
+  border:1px solid var(--outline);background:var(--surface-2);color:var(--on-surface);cursor:pointer;
+  min-height:36px;transition:transform var(--dur-1) var(--ease-out)}
+.small-btn:active{transform:scale(.95)}
+.small-btn.danger{color:var(--danger);border-color:var(--danger)}
+.bar{height:10px;background:var(--surface-3);border-radius:var(--r-full);overflow:hidden;margin:6px 0 2px}
+.bar>div{height:100%;width:100%;background:var(--success);border-radius:inherit;
+  transform-origin:left center;transform:scaleX(0);
+  transition:transform var(--dur-4) var(--ease-spring), background-color var(--dur-3) var(--ease-standard)}
+.bar.short>div{background:var(--warning)}
+.big{font-size:var(--fs-display);line-height:var(--lh-display);font-weight:800}
+.muted{color:var(--on-variant);font-size:var(--fs-label)}
+.deficit{color:var(--danger);font-weight:700}
+.good{color:var(--success);font-weight:700}
+.badge{display:inline-block;padding:3px 9px;border-radius:var(--r-full);font-size:var(--fs-caption);
+  font-weight:700;color:var(--ink-on-color)}
+.badge.ok{background:var(--success);color:var(--success-ink)}
+.badge.d90{background:var(--surface-3);color:var(--on-surface)}
+.badge.d60{background:var(--warning);color:var(--warning-ink)}
+.badge.d30{background:var(--warn-strong)}
+.badge.d14{background:var(--danger)}
+.badge.over{background:var(--danger-deep)}
+.item{border:1px solid var(--outline);border-radius:var(--r-lg);padding:10px 12px;margin:8px 0;
+  background:var(--surface);animation:rise var(--dur-3) var(--ease-emph-decelerate) both}
+.item .t{font-weight:700}
+.item .actions{margin-top:8px;display:flex;gap:8px}
+.empty{color:var(--on-variant);text-align:center;padding:var(--sp-5) var(--sp-2);font-size:var(--fs-label)}
+.alertbox{background:var(--warning-dim);border:1px solid var(--warning);color:var(--on-surface);
+  border-radius:var(--r-md);padding:10px 12px;margin:10px 0;font-size:var(--fs-body)}
+.hidden{display:none !important}
+/* v1.1 — Pro tier, attachments, profiles (kit tokens only) */
+.probadge{display:inline-block;background:var(--accent-grad);color:var(--primary-ink);
+  border-radius:var(--r-full);padding:2px 8px;font-size:var(--fs-caption);font-weight:800;
+  vertical-align:middle;margin-left:6px}
+.lockbox{background:var(--primary-dim);border:1px solid var(--primary);
+  border-radius:var(--r-md);padding:var(--sp-3);margin:10px 0}
+.attthumb{max-width:100%;border-radius:var(--r-md);border:1px solid var(--outline);margin-top:8px}
+.attname{font-size:var(--fs-label);color:var(--on-variant);margin-top:6px;word-break:break-all}
+.prolist{margin:8px 0;padding-left:18px;font-size:var(--fs-body);line-height:var(--lh-body)}
+ul.cancers{columns:2;font-size:var(--fs-label);padding-left:18px}
+details{margin:10px 0}
+summary{font-weight:700;cursor:pointer;min-height:var(--tap-min);display:flex;align-items:center}
+[id^="view-"]{animation:screen-in var(--dur-3) var(--ease-emph-decelerate) both}
+#tabs{display:contents}
+#printArea{display:none}
+@media print{
+  body>*{display:none !important}
+  #printArea{display:block !important;color:#000}
+  #printArea table{border-collapse:collapse;width:100%;font-size:12px}
+  #printArea td,#printArea th{border:1px solid #999;padding:4px 6px;text-align:left}
+}
+
+/* ===== v1.2 — Landing page + AHA Reference (kit tokens only) ===== */
+.hero{background:var(--header-grad);color:var(--header-ink);border-radius:var(--r-2xl);
+  padding:var(--sp-6) var(--sp-5);margin:var(--sp-3) 0;box-shadow:var(--el-2)}
+.hero .mark{width:52px;height:52px;border-radius:var(--r-lg);background:rgba(255,255,255,.12);
+  display:flex;align-items:center;justify-content:center;margin-bottom:var(--sp-3)}
+.hero .mark svg{width:30px;height:30px}
+.hero h2{font-size:var(--fs-display);line-height:var(--lh-display);letter-spacing:-.01em;margin:0 0 6px}
+.hero p{margin:0;opacity:.88;font-size:var(--fs-body);line-height:var(--lh-body)}
+.feat-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3);margin:var(--sp-3) 0}
+.feat{background:var(--surface-1);border:1px solid var(--outline);border-radius:var(--r-lg);
+  padding:var(--sp-3);box-shadow:var(--el-1)}
+.feat svg{width:22px;height:22px;color:var(--primary);margin-bottom:6px}
+.feat .ft{font-weight:700;font-size:var(--fs-body)}
+.feat .fd{color:var(--on-variant);font-size:var(--fs-label);line-height:var(--lh-label)}
+ol.howto{margin:6px 0;padding-left:22px}
+ol.howto li{margin:8px 0;line-height:var(--lh-body)}
+ol.howto b{color:var(--on-surface)}
+.cta-row{display:flex;flex-direction:column;gap:var(--sp-2);margin-top:var(--sp-3)}
+.tier-cols{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3)}
+.tier-cols .card{margin:0}
+.tier-cols ul{margin:6px 0;padding-left:18px;font-size:var(--fs-label);line-height:var(--lh-label)}
+.tier-cols li{margin:5px 0}
+@media (max-width:420px){.tier-cols{grid-template-columns:1fr}}
+.refsteps{margin:6px 0;padding-left:20px}
+.refsteps li{margin:7px 0;line-height:var(--lh-body)}
+.linkblock{background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-md);
+  padding:10px 12px;margin:8px 0}
+.linkblock .lt{font-weight:700}
+.linkblock .lu{color:var(--primary);font-size:var(--fs-label);word-break:break-all;
+  -webkit-user-select:text;user-select:text}
+.scn-opt{display:block;width:100%;text-align:left;background:var(--surface-2);color:var(--on-surface);
+  border:1px solid var(--outline);border-radius:var(--r-lg);padding:12px var(--sp-4);font:inherit;
+  font-weight:600;cursor:pointer;min-height:var(--tap-min);margin:8px 0;
+  transition:transform var(--dur-1) var(--ease-out)}
+.scn-opt:active{transform:scale(.98)}
+.scn-opt[disabled]{opacity:.65;cursor:default}
+.scn-opt.picked{border-color:var(--primary);background:var(--primary-dim)}
+.feedback{background:var(--success-dim);border:1px solid var(--success);border-radius:var(--r-md);
+  padding:10px 12px;margin:10px 0;line-height:var(--lh-body)}
+.feedback.miss{background:var(--warning-dim);border-color:var(--warning)}
+
+/* ===== v1.3 — back bar, state reference links, promo blocks ===== */
+.backbar{display:flex;align-items:center;gap:2px;background:none;border:none;color:var(--primary);
+  font:inherit;font-weight:700;font-size:var(--fs-body);cursor:pointer;padding:10px 4px;margin:2px 0 0;
+  min-height:var(--tap-min);transition:transform var(--dur-1) var(--ease-out)}
+.backbar:active{transform:scale(.97)}
+.statelink{background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-md);
+  padding:10px 12px;margin:8px 0;cursor:pointer}
+.statelink .lt{font-weight:700}
+.statelink .lu{color:var(--primary);font-size:var(--fs-label);word-break:break-all;
+  -webkit-user-select:text;user-select:text}
+.statelink .go{float:right;color:var(--primary);font-weight:800}
+.promoblock{border-top:1px solid var(--outline);margin-top:var(--sp-3);padding-top:var(--sp-3)}
+
+/* FIXED bottom navigation — kit standard: max 5 slots, flex:1, icon over
+   label, no horizontal scrolling. A 5th "More" slot opens the sheet. */
+.bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:30;
+  height:calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+  padding-bottom:env(safe-area-inset-bottom, 0px);
+  background:color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-top:1px solid var(--outline);display:flex}
+.bottom-nav button{flex:1 1 0;min-width:0;appearance:none;background:none;border:0;
+  color:var(--on-variant);font:inherit;font-size:11px;font-weight:600;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  padding:6px 4px;min-height:0;border-radius:0;
+  transition:color var(--dur-2) var(--ease-standard), transform var(--dur-1) var(--ease-out)}
+.bottom-nav button:active{transform:scale(.94)}
+.bottom-nav button svg{width:23px;height:23px;flex:none}
+.bottom-nav button.on,.bottom-nav button.active{color:var(--primary)}
+.bottom-nav button .lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+/* Bottom sheet + scrim (kit) */
+.scrim{position:fixed;inset:0;z-index:40;background:var(--scrim);
+  display:flex;align-items:flex-end;justify-content:center;
+  animation:scrim-in var(--dur-2) var(--ease-standard) both}
+@keyframes scrim-in{from{opacity:0}to{opacity:1}}
+.scrim[hidden]{display:none}
+.sheet{background:var(--surface-1);width:100%;max-width:640px;max-height:86dvh;
+  overflow-y:auto;border-radius:var(--r-2xl) var(--r-2xl) 0 0;padding:var(--sp-5);
+  display:flex;flex-direction:column;gap:var(--sp-4);box-shadow:var(--el-3)}
+.sheet .grab{width:40px;height:4px;border-radius:var(--r-full);background:var(--outline);margin:0 auto}
+.sheet h3{font-size:var(--fs-heading);line-height:var(--lh-heading)}
+.sheet-item{display:flex;align-items:center;gap:var(--sp-3);width:100%;text-align:left;
+  background:var(--surface-2);color:var(--on-surface);border:1px solid var(--outline);
+  border-radius:var(--r-lg);padding:var(--sp-3) var(--sp-4);font:inherit;font-weight:600;
+  cursor:pointer;min-height:var(--tap-min);
+  transition:transform var(--dur-1) var(--ease-out), background-color var(--dur-2) var(--ease-standard)}
+.sheet-item:active{transform:scale(.97)}
+.sheet-item svg{width:22px;height:22px;flex:none;color:var(--primary)}
+
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>Responder Wallet</h1>
+    <p>Your certs, CE, and exposure record — yours, on your phone, forever.</p>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="privacy">🔒 Your data never leaves this device. No account, no cloud, no sign-up — everything is stored only in this app on this phone. Export a backup below so you always own a copy.</div>
+
+  <!-- ============ LANDING (v1.2) ============ -->
+  <section id="view-landing" class="hidden">
+    <button class="backbar hidden" id="land-back" type="button">‹ <span>Back to my wallet</span></button>
+    <div class="hero">
+      <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></div>
+      <h2>Responder Wallet</h2>
+      <p>Your certs, CE hours, exposure record — and now a pocket AHA reference — all on your phone, all yours. No account, no cloud, nothing leaves this device.</p>
+      <div class="cta-row">
+        <button class="btn" id="land-start" type="button">Set up my wallet</button>
+        <button class="btn secondary" id="land-open" type="button">Open my wallet</button>
+        <button class="btn dark" id="land-ref" type="button">Browse the AHA Reference</button>
+      </div>
+    </div>
+
+    <div class="feat-grid">
+      <div class="feat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.47 12.89 17 22l-5-3-5 3 1.53-9.11"/></svg><div class="ft">Cert Wallet</div><div class="fd">Every credential with a live countdown and expiry badges at 90 / 60 / 30 / 14 days.</div></div>
+      <div class="feat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><div class="ft">CE Tracker</div><div class="fd">Florida CE hours against your real requirement — total, pediatric, required card, exact deficit. <span class="probadge">PRO</span></div></div>
+      <div class="feat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg><div class="ft">Exposure Log</div><div class="fd">A lifetime record that lives on your phone and exports any time. Free forever — a safety record is never paywalled.</div></div>
+      <div class="feat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg><div class="ft">AHA Reference</div><div class="fd">CPR guides, ACLS &amp; PALS summaries, certification resources and a practice scenario — built on the 2025 AHA guidelines. Free.</div></div>
+    </div>
+
+    <div class="tier-cols">
+      <div class="card">
+        <h2>Free — always</h2>
+        <ul>
+          <li>Cert tracking + expiry alerts (first 5 credentials)</li>
+          <li>Exposure Log with CSV export + printable report</li>
+          <li>Full backup &amp; restore — your data, your file</li>
+          <li><b>State Reference for all 50 states + DC</b> — your state EMS office, certification &amp; CE links, renewal facts</li>
+          <li><b>NREMT tracking</b> — national certification with the same expiry alerts</li>
+          <li><b>The complete AHA Reference</b> — CPR guides, ACLS &amp; PALS info, cert resources, practice scenario</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Pro — one-time $0.99</h2>
+        <ul>
+          <li>CE Tracker: hours log, compliance rollups, exact deficits</li>
+          <li>Requirement templates per role and cycle</li>
+          <li>Document attachments on certs and CE entries</li>
+          <li>Unlimited credentials + multiple profiles</li>
+          <li>Printable compliance report</li>
+        </ul>
+        <p class="muted">One purchase, no subscription. Nothing you already use is ever taken away.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>How to use Responder Wallet</h2>
+      <ol class="howto">
+        <li><b>Add a credential.</b> Open <b>Cert Wallet</b>, fill in the name, issuer and expiration date, and save. The badge counts down the days — green past 90, then 90 / 60 / 30 / 14-day warnings, red when expired.</li>
+        <li><b>Read your expiry alerts.</b> The <b>Home</b> screen lists every deadline in the next 90 days, soonest first, plus your days-to-expiration counter for your Florida certification.</li>
+        <li><b>Log CE hours</b> <span class="probadge">PRO</span> — open <b>CE Tracker</b>, add the course, hours and any pediatric hours. The Home rollup updates instantly: total, pediatric, required card, and exactly what you're still missing.</li>
+        <li><b>Attach the document</b> <span class="probadge">PRO</span> — on any cert or CE entry, attach a photo or PDF of the card or course certificate (about 700 KB max) so the proof travels with the record.</li>
+        <li><b>Use the AHA Reference.</b> More → <b>AHA Reference</b>: step-by-step CPR guides, ACLS &amp; PALS info cards, certification course resources, and a practice scenario to keep the sequence fresh.</li>
+        <li><b>Back up.</b> More → <b>Backup</b> → Export full backup. Keep the file somewhere safe — it restores everything on a new phone.</li>
+        <li><b>Bought Pro on another phone?</b> More → <b>Responder Wallet Pro</b> → Restore purchase re-checks App Store — free, any time.</li>
+        <li><b>Pick your state.</b> Info / Settings → <b>Your state</b> — it drives your <b>State Reference</b> page (official EMS office links and renewal facts for all 50 states + DC) and the reference line on the CE Tracker.</li>
+      </ol>
+      <p class="muted">You can choose which screen the app opens on — Welcome page or Wallet home — in Info / Settings → Start screen.</p>
+    </div>
+
+    <div class="card">
+      <h2>Scope — plain and simple</h2>
+      <p>Responder Wallet is a personal tracking and records tool. It is <b>not a CE provider</b>, does not report to CE Broker, and is not affiliated with the Florida Department of Health, CE Broker, NREMT, any state EMS office, or the American Heart Association. The AHA Reference is a training and quick-reference aid based on the 2025 AHA guidelines — it never replaces certified training, your agency's protocols, or a qualified clinician's judgment.</p>
+    </div>
+  </section>
+
+  <!-- ============ ONBOARDING ============ -->
+  <section id="view-onboarding" class="card">
+    <h2>Set up your wallet</h2>
+    <p class="muted">EMT / Paramedic renewal tracking for your state. You can change all of this later in Settings.</p>
+    <label for="ob-profession">Profession</label>
+    <select id="ob-profession">
+      <option value="Paramedic">Paramedic</option>
+      <option value="EMT">EMT</option>
+    </select>
+    <label for="ob-state">Your state (drives your State Reference page)</label>
+    <select id="ob-state"></select>
+    <label for="ob-expiry">State certification expiration date</label>
+    <input type="date" id="ob-expiry">
+    <label id="ob-card-label" for="ob-card-expiry">ACLS card expiration date (optional — appears in your Cert Wallet)</label>
+    <input type="date" id="ob-card-expiry">
+    <button class="btn" id="ob-save">Start my wallet</button>
+    <button class="btn secondary hidden" id="ob-cancel" type="button">‹ Not now — back to my other profile</button>
+  </section>
+
+  <!-- ============ MAIN ============ -->
+  <div id="main" class="hidden">
+    <nav class="bottom-nav" aria-label="Main">
+      <span id="tabs">
+      <button data-view="dashboard" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg><span class="lbl">Home</span></button>
+      <button data-view="ce"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span class="lbl">CE Tracker</span></button>
+      <button data-view="certs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.47 12.89 17 22l-5-3-5 3 1.53-9.11"/></svg><span class="lbl">Cert Wallet</span></button>
+      <button data-view="exposure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg><span class="lbl">Exposure Log</span></button>
+      </span>
+      <button id="moreBtn" type="button" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg><span class="lbl">More</span></button>
+    </nav>
+
+    <div class="scrim" id="moreScrim" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="More sections">
+        <div class="grab"></div>
+        <h3>More</h3>
+        <button class="sheet-item" data-sheet-view="reference" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg>AHA Reference</button>
+        <button class="sheet-item" id="sheet-landing" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>Welcome &amp; app guide</button>
+        <button class="sheet-item" data-sheet-view="stateref" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>State Reference</button>
+        <button class="sheet-item" data-sheet-view="backup" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Backup</button>
+        <button class="sheet-item" data-sheet-view="pro" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span id="sheet-pro-label">Responder Wallet Pro</span></button>
+        <button class="sheet-item" data-sheet-view="info" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>Info / Settings</button>
+        <button class="btn" id="moreClose" type="button">Close</button>
+      </div>
+    </div>
+
+    <!-- Dashboard -->
+    <section id="view-dashboard">
+      <div class="card">
+        <h2 id="dash-title">Compliance</h2>
+        <div><span class="big" id="dash-days">—</span> <span class="muted">days to certification expiration</span></div>
+        <p class="muted" id="dash-cycle"></p>
+        <div id="dash-ce-body">
+        <h3>Continuing education</h3>
+        <div>Total hours: <b id="dash-total-text">0 / 30</b></div>
+        <div class="bar" id="dash-total-bar"><div></div></div>
+        <div>Pediatric hours: <b id="dash-peds-text">0 / 2</b></div>
+        <div class="bar" id="dash-peds-bar"><div></div></div>
+        <p id="dash-deficit"></p>
+        <p id="dash-card"></p>
+        <p id="dash-status"></p>
+        </div>
+        <div id="dash-ce-locked" class="hidden">
+          <h3>Continuing education <span class="probadge">PRO</span></h3>
+          <div class="lockbox">CE tracking, compliance rollups and requirement templates are part of <b>Responder Wallet Pro</b> — a one-time $0.99 unlock. Your Cert Wallet and expiry alerts stay free.
+          <button class="btn" id="dash-ce-unlock" type="button">See Responder Wallet Pro</button></div>
+        </div>
+        <button class="btn dark" id="dash-backup-btn">⬇ Back up your records now</button>
+        <p class="muted">The free national exposure tracker lost firefighters' career records. Yours lives here — and a backup file is yours forever.</p>
+      </div>
+      <div class="card">
+        <h2>AHA Reference <span class="probadge">NEW</span></h2>
+        <p>CPR step cards, ACLS &amp; PALS summaries, certification course resources and a practice scenario — built on the 2025 AHA guidelines, and free for everyone.</p>
+        <button class="btn" id="dash-ref-btn" type="button">Open the AHA Reference</button>
+        <button class="btn secondary" id="dash-guide-btn" type="button">Welcome page &amp; app guide</button>
+      </div>
+      <div class="card">
+        <h2>Your state reference</h2>
+        <p id="dash-state-line" class="muted"></p>
+        <button class="btn secondary" id="dash-state-btn" type="button">Open my state reference</button>
+      </div>
+      <div class="card">
+        <h2>Upcoming deadlines</h2>
+        <div id="dash-alerts"></div>
+      </div>
+    </section>
+
+    <!-- CE Tracker -->
+    <section id="view-ce" class="hidden">
+      <div id="ce-gate" class="hidden">
+        <div class="card">
+          <h2>CE Tracker <span class="probadge">PRO</span></h2>
+          <div class="lockbox">
+            <p>The full CE Tracker is part of <b>Responder Wallet Pro</b> (one-time $0.99):</p>
+            <ul class="prolist">
+              <li>Log CE hours against your Florida requirement</li>
+              <li>Compliance rollups — total, pediatric, required card, exact deficits</li>
+              <li>Savable requirement templates for each role and cycle</li>
+            </ul>
+            <p class="muted">Your Cert Wallet, expiry alerts and Exposure Log stay free. Nothing you already logged is ever taken away.</p>
+            <button class="btn" id="ce-gate-unlock" type="button">See Responder Wallet Pro</button>
+          </div>
+        </div>
+      </div>
+      <div id="ce-body">
+      <div class="linkblock" id="ce-state-line"></div>
+      <div class="card">
+        <h2 id="ce-form-title">Add a CE entry</h2>
+        <label for="ce-date">Date completed</label>
+        <input type="date" id="ce-date">
+        <label for="ce-title">Course title</label>
+        <input type="text" id="ce-title" placeholder="e.g. Pediatric Emergencies Update">
+        <label for="ce-provider">Provider</label>
+        <input type="text" id="ce-provider" placeholder="e.g. Department CE provider">
+        <div class="row">
+          <div><label for="ce-hours">Hours</label><input type="number" id="ce-hours" min="0" step="0.5" placeholder="0"></div>
+          <div><label for="ce-peds">Pediatric hours (part of total)</label><input type="number" id="ce-peds" min="0" step="0.5" placeholder="0"></div>
+        </div>
+        <label class="check"><input type="checkbox" id="ce-cardflag"> This was my CPR / ACLS course</label>
+        <label for="ce-att">Attach the course certificate (photo or PDF) <span class="probadge">PRO</span></label>
+        <input type="file" id="ce-att" accept="image/*,.pdf">
+        <div id="ce-att-preview"></div>
+        <button class="btn" id="ce-save">Save CE entry</button>
+        <button class="btn secondary hidden" id="ce-cancel-edit">Cancel edit</button>
+      </div>
+      <div class="card">
+        <h2>Your CE entries</h2>
+        <p id="ce-summary" class="muted"></p>
+        <div id="ce-list"></div>
+      </div>
+      </div>
+    </section>
+
+    <!-- Cert Wallet -->
+    <section id="view-certs" class="hidden">
+      <div class="card">
+        <h2 id="cert-form-title">Add a certificate</h2>
+        <label>Quick add a common credential</label>
+        <div class="checks" id="cert-presets">
+          <button class="small-btn" type="button" data-cert-preset="nremt-medic">NREMT — Paramedic</button>
+          <button class="small-btn" type="button" data-cert-preset="nremt-emt">NREMT — EMT</button>
+          <button class="small-btn" type="button" data-cert-preset="acls">ACLS</button>
+          <button class="small-btn" type="button" data-cert-preset="pals">PALS</button>
+          <button class="small-btn" type="button" data-cert-preset="bls">BLS / CPR</button>
+        </div>
+        <div class="feedback hidden" id="cert-nremt-hint"><b>NREMT is a first-class credential here.</b> National certification renews every 2 years under the NCCP model — EMT: 40 hours (20 national / 10 state or local / 10 individual); Paramedic: 60 hours (30 / 15 / 15). Add your NREMT expiration date and it gets the same 90 / 60 / 30 / 14-day alerts as every other card. Details on the State Reference page.</div>
+        <label for="cert-name">Certificate name</label>
+        <input type="text" id="cert-name" placeholder="e.g. PALS, NREMT, Firefighter II">
+        <label for="cert-issuer">Issuer</label>
+        <input type="text" id="cert-issuer" placeholder="e.g. American Heart Association">
+        <label for="cert-number">Certificate / licence number (optional)</label>
+        <input type="text" id="cert-number">
+        <label for="cert-state">State this credential belongs to</label>
+        <select id="cert-state"></select>
+        <label for="cert-expiry">Expiration date</label>
+        <input type="date" id="cert-expiry">
+        <label for="cert-att">Attach a photo or PDF of the card <span class="probadge">PRO</span></label>
+        <input type="file" id="cert-att" accept="image/*,.pdf">
+        <div id="cert-att-preview"></div>
+        <button class="btn" id="cert-save">Save certificate</button>
+        <button class="btn secondary hidden" id="cert-cancel-edit">Cancel edit</button>
+      </div>
+      <div class="card">
+        <h2>Your wallet</h2>
+        <p class="muted" id="cert-count"></p>
+        <div id="cert-list"></div>
+      </div>
+    </section>
+
+    <!-- Exposure Log -->
+    <section id="view-exposure" class="hidden">
+      <div class="card">
+        <h2>Log an exposure</h2>
+        <div class="alertbox">⚠️ <b>Never enter patient names or any patient identifiers.</b> This is a record of <i>your</i> exposures only.</div>
+        <label for="ex-date">Date</label>
+        <input type="date" id="ex-date">
+        <label for="ex-type">Incident type</label>
+        <select id="ex-type">
+          <option>Structure fire</option><option>Vehicle fire</option><option>Wildland fire</option>
+          <option>EMS medical call</option><option>Hazmat</option><option>Violent incident</option>
+          <option>Diesel / apparatus</option><option>Other</option>
+        </select>
+        <label>Exposures (check all that apply)</label>
+        <div class="checks" id="ex-checks">
+          <label class="check"><input type="checkbox" value="Smoke"> Smoke</label>
+          <label class="check"><input type="checkbox" value="Blood / bodily fluids"> Blood / bodily fluids</label>
+          <label class="check"><input type="checkbox" value="Chemicals / hazmat"> Chemicals / hazmat</label>
+          <label class="check"><input type="checkbox" value="Diesel exhaust"> Diesel exhaust</label>
+          <label class="check"><input type="checkbox" value="Other"> Other</label>
+        </div>
+        <label for="ex-notes">Notes (no patient identifiers)</label>
+        <textarea id="ex-notes" placeholder="e.g. Interior attack, first due engine, SCBA worn"></textarea>
+        <button class="btn" id="ex-save">Save exposure entry</button>
+      </div>
+      <div class="card">
+        <h2>Lifetime record</h2>
+        <p id="ex-summary" class="muted"></p>
+        <button class="small-btn" id="ex-csv">⬇ Export CSV</button>
+        <button class="small-btn" id="ex-print">🖨 Print / save PDF report</button>
+        <div id="ex-list"></div>
+      </div>
+    </section>
+
+    <!-- Backup -->
+    <section id="view-backup" class="hidden">
+      <button class="backbar" type="button" data-backbtn>‹ <span data-backlabel>Back</span></button>
+      <div class="card">
+        <h2>Backup &amp; export — never lose your record</h2>
+        <p>Everything in Responder Wallet is stored <b>only on this device</b>. If this phone is lost or the app's data is cleared, the in-app copy is gone — <b>unless you have a backup file</b>. Export one regularly and keep it somewhere safe (email it to yourself, save it to your files).</p>
+        <button class="btn" id="bk-export">⬇ Export full backup (JSON)</button>
+        <h3>Restore from a backup</h3>
+        <p class="muted">Restoring replaces everything currently in the app with the backup's contents.</p>
+        <input type="file" id="bk-file" accept=".json,application/json">
+        <button class="btn secondary" id="bk-import">Restore selected backup</button>
+        <p id="bk-msg"></p>
+        <h3>Other exports</h3>
+        <button class="small-btn" id="bk-csv">⬇ Exposure log CSV</button>
+        <button class="small-btn" id="bk-print">🖨 Exposure report (print / PDF)</button>
+        <button class="small-btn" id="bk-report">🖨 Compliance report (print / PDF) <span class="probadge">PRO</span></button>
+      </div>
+    </section>
+
+    <!-- Info / Settings -->
+    <section id="view-info" class="hidden">
+      <button class="backbar" type="button" data-backbtn>‹ <span data-backlabel>Back</span></button>
+      <div class="card">
+        <h2>Disclaimers</h2>
+        <p><b>CE Tracker:</b> Responder Wallet is a personal planning and tracking tool only. It is <b>not a CE provider, does not report anything to CE Broker</b>, and is not affiliated with the Florida Department of Health, CE Broker, NREMT, or any state EMS office. Providers report your hours to CE Broker — always verify your official record there. You are responsible for your own renewal.</p>
+        <p><b>Exposure Log:</b> This is a personal record-keeping tool. It is <b>not legal advice</b> and does not determine eligibility for any benefit or presumption.</p>
+        <p><b>State Reference:</b> Renewal facts and links are summarized from each state EMS office's official pages (checked November 18, 2026) and from NREMT for the national layer. Rules change and your agency may add requirements — always confirm with your state office. Responder Wallet is not affiliated with any state EMS office.</p>
+        <details>
+          <summary>About Florida's firefighter cancer presumption (§112.1816) — general information only</summary>
+          <p>Florida Statute §112.1816 provides certain benefits and presumptions for firefighters diagnosed with one of 21 enumerated cancers, subject to eligibility conditions (including years of service and tobacco-use conditions). Keeping a dated, lifetime record of your exposures can help document your career. This summary is general information, not legal advice — talk to your union representative or an attorney about your specific situation.</p>
+          <p><b>The 21 cancers enumerated in §112.1816(1)(a):</b></p>
+          <ul class="cancers" id="cancer-list"></ul>
+        </details>
+      </div>
+      <div class="card">
+        <h2>AHA Reference</h2>
+        <p>The AHA Reference section (More → AHA Reference) is a <b>training and quick-reference aid</b> based on the 2025 American Heart Association Guidelines for CPR &amp; ECC. It is not a substitute for certified training, does not replace your agency's protocols or medical direction, and Responder Wallet is <b>not affiliated with the American Heart Association</b>.</p>
+      </div>
+      <div class="card">
+        <h2>Start screen</h2>
+        <label for="set-start">When the app opens, show</label>
+        <select id="set-start">
+          <option value="auto">Automatic — Welcome page for new users, Wallet home if you have records</option>
+          <option value="landing">Welcome page (guide, features, how-to)</option>
+          <option value="home">Wallet home (your compliance dashboard)</option>
+        </select>
+        <p class="muted">The Welcome page is always one tap away either way: More → Welcome &amp; app guide.</p>
+      </div>
+      <div class="card">
+        <h2>Your state</h2>
+        <p class="muted">Your state drives the State Reference page — official EMS office links and renewal facts — and the reference line on the CE Tracker. Saved per profile.</p>
+        <label for="set-state">State</label>
+        <select id="set-state"></select>
+        <button class="btn secondary" id="set-state-btn" type="button">Open my state reference</button>
+      </div>
+      <div class="card">
+        <h2>Your profile</h2>
+        <label for="set-profession">Profession</label>
+        <select id="set-profession"><option value="Paramedic">Paramedic</option><option value="EMT">EMT</option></select>
+        <label for="set-expiry">Certification expiration date</label>
+        <input type="date" id="set-expiry">
+        <button class="btn" id="set-save">Save profile</button>
+      </div>
+      <div class="card">
+        <h2>CE rules for your profession (editable configuration)</h2>
+        <p class="muted">Rules are stored as data — not locked into the app — so a rule change is a settings update. The shipped defaults are Florida's, verified 2026-11-04 against FAC 64J-1.008 (EMT) and 64J-1.009 (Paramedic). If your state differs, edit the numbers here — your State Reference page carries your state's official figures.</p>
+        <div class="row">
+          <div><label for="rule-total">Total hours required</label><input type="number" id="rule-total" min="0" step="1"></div>
+          <div><label for="rule-peds">Pediatric hours required</label><input type="number" id="rule-peds" min="0" step="0.5"></div>
+        </div>
+        <div class="row">
+          <div><label for="rule-cycle">Cycle length (years)</label><input type="number" id="rule-cycle" min="1" step="1"></div>
+          <div><label for="rule-card">Required card</label><input type="text" id="rule-card"></div>
+        </div>
+        <button class="btn" id="rule-save">Save rules for my profession</button>
+        <p id="rule-msg" class="muted"></p>
+        <div id="tpl-block">
+          <h3>Requirement templates <span class="probadge">PRO</span></h3>
+          <p class="muted">Save the rules above as a named template — one per role or cycle — and re-apply it any time.</p>
+          <label for="tpl-name">Template name</label>
+          <input type="text" id="tpl-name" placeholder="e.g. Paramedic 2026 cycle">
+          <button class="btn secondary" id="tpl-save" type="button">Save current rules as a template</button>
+          <div id="tpl-list"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Profiles <span class="probadge">PRO</span></h2>
+        <p class="muted">Keep a separate wallet per role or job — its own certs, CE and exposure record. Switching profiles never mixes records.</p>
+        <div id="profile-list"></div>
+        <div id="profile-add-block">
+          <label for="np-label">New profile label</label>
+          <input type="text" id="np-label" placeholder="e.g. County EMS — day job">
+          <label for="np-profession">Profession</label>
+          <select id="np-profession"><option value="Paramedic">Paramedic</option><option value="EMT">EMT</option></select>
+          <button class="btn secondary" id="np-add" type="button">Add profile</button>
+        </div>
+        <div id="profile-rename-block">
+          <label for="pf-rename">Rename the active profile</label>
+          <input type="text" id="pf-rename">
+          <button class="btn secondary" id="pf-rename-btn" type="button">Rename active profile</button>
+        </div>
+        <p id="profile-msg" class="muted"></p>
+      </div>
+      <div class="card">
+        <h2>Danger zone</h2>
+        <button class="btn secondary" id="wipe">Erase everything and start over</button>
+      </div>
+    </section>
+
+    <!-- AHA Reference (v1.2) -->
+    <section id="view-reference" class="hidden">
+      <button class="backbar" type="button" data-backbtn>‹ <span data-backlabel>Back</span></button>
+      <div class="card">
+        <h2>AHA Reference</h2>
+        <p>CPR guides, ACLS &amp; PALS info, certification resources and a practice scenario — built fresh on the <b>2025 American Heart Association Guidelines for CPR &amp; ECC</b>.</p>
+        <p class="muted">Training and quick-reference aid only — not a substitute for certified training, and never a replacement for your agency's protocols or a qualified clinician's judgment. Responder Wallet is <b>not affiliated with the American Heart Association</b>. This whole section is free, for every user.</p>
+      </div>
+
+      <div class="card">
+        <h2>CPR guides — one action at a time</h2>
+        <details>
+          <summary>Adult CPR</summary>
+          <ol class="refsteps">
+            <li>Tap the shoulders and shout. No response — or only gasping — means act. Gasping is not normal breathing.</li>
+            <li>Call 911 on speakerphone and send someone for an AED. Alone with a phone: call on speaker, then start.</li>
+            <li>Push in the center of the chest, hard and fast: <b>100–120 per minute</b>, <b>2–2.4 inches (5–6 cm)</b> deep.</li>
+            <li>Let the chest fully recoil between compressions. Keep every interruption under 10 seconds.</li>
+            <li>Trained and able: 30 compressions to 2 breaths. Untrained or no barrier device: continuous compressions.</li>
+            <li>Use the AED the moment it arrives (card below).</li>
+            <li>Don't stop until help takes over, the person breathes and moves normally, or you are physically unable to continue.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>Child CPR (1 year to puberty)</summary>
+          <ol class="refsteps">
+            <li>Check response. Not breathing normally, or only gasping: act.</li>
+            <li>Witnessed collapse: call 911 and get the AED first. Unwitnessed and you're alone: start CPR and activate EMS after about 2 minutes (or immediately on speakerphone).</li>
+            <li>Compressions: heel of 1 or 2 hands, center of the chest, about <b>2 inches (5 cm)</b> deep — roughly ⅓ of chest depth — at <b>100–120 per minute</b>.</li>
+            <li>Breaths matter in kids: <b>30:2</b> for one rescuer, <b>15:2</b> with two rescuers.</li>
+            <li>AED as soon as available — pediatric pads if you have them; adult pads are fine as long as they don't touch or overlap.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>Infant CPR (under 1 year)</summary>
+          <ol class="refsteps">
+            <li>Flick the foot and shout. No response, or only gasping: act.</li>
+            <li>Activate EMS on the same pattern as child CPR — witnessed: call/AED first; unwitnessed and alone: about 2 minutes of CPR first.</li>
+            <li>Compressions: <b>two thumbs</b> with hands encircling the chest, or the <b>heel of one hand</b>. The old two-finger method was retired in the 2025 guidelines.</li>
+            <li>Depth about <b>1.5 inches (4 cm)</b> — roughly ⅓ of chest depth — at <b>100–120 per minute</b>, full recoil.</li>
+            <li><b>30:2</b> for one rescuer, <b>15:2</b> with two rescuers.</li>
+            <li>AED: pediatric pads/attenuator if available; an adult AED is better than no AED.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>Using an AED</summary>
+          <ol class="refsteps">
+            <li>Turn it on the moment it arrives — it talks you through everything.</li>
+            <li>Bare, dry chest. Move a bra aside rather than removing it (2025 guidance); pads go on skin, placed exactly as the pad pictures show.</li>
+            <li>Plug in the pads if prompted. Keep compressions going while pads are placed, if a second rescuer is there.</li>
+            <li>"Clear" for analysis — nobody touching the patient.</li>
+            <li>Shock advised: confirm everyone is clear, press the flashing button.</li>
+            <li>Resume compressions <b>immediately</b> after any shock or "no shock advised" — no pulse check first. Go a full 2 minutes to the next analysis.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>Choking — adult &amp; child</summary>
+          <ol class="refsteps">
+            <li>Ask "Are you choking?" If they can speak or cough forcefully, encourage the cough and watch closely.</li>
+            <li>Can't breathe or speak, or the cough goes silent: lean them forward and give <b>5 back blows</b> with the heel of your hand between the shoulder blades.</li>
+            <li>Then <b>5 abdominal thrusts</b>. Alternate 5 and 5 — this alternating cycle is the 2025 standard — until the object comes out or the person becomes unresponsive.</li>
+            <li>Pregnant, or you can't get your arms around them: <b>chest thrusts</b> instead of abdominal thrusts.</li>
+            <li>If they become unresponsive: lower them to the ground, call 911, start CPR. Look in the mouth before breaths and remove only what you can see — no blind sweeps.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>Choking — infant</summary>
+          <ol class="refsteps">
+            <li>Support the infant face-down on your forearm, head lower than the chest, jaw supported in your hand.</li>
+            <li>Give <b>5 back blows</b> with the heel of your hand.</li>
+            <li>Turn the infant face-up, supporting the head and neck, and give <b>5 chest thrusts</b> with the heel of one hand on the breastbone.</li>
+            <li>Alternate 5 and 5 until the object comes out or the infant becomes unresponsive.</li>
+            <li><b>Never</b> abdominal thrusts on an infant. Unresponsive: start CPR; look before breaths and remove only visible objects.</li>
+          </ol>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2>ACLS &amp; PALS — info cards</h2>
+        <p class="muted">Algorithm summaries for study and refresher — the shape of the current guidelines, not a field protocol. Your agency's protocols and medical direction govern real calls.</p>
+        <details>
+          <summary>ACLS — what it is</summary>
+          <p>Advanced Cardiovascular Life Support is the AHA's advanced course for clinicians and responders who manage cardiac arrest and peri-arrest: rhythm recognition, defibrillation and cardioversion, airway, and IV/IO medications. It builds on BLS — high-quality CPR and early defibrillation are still what save the patient; everything in ACLS supports those two things. The card is valid <b>2 years</b>.</p>
+        </details>
+        <details>
+          <summary>Adult arrest — shockable (VF / pulseless VT)</summary>
+          <ol class="refsteps">
+            <li>CPR hard and fast; minimize pauses.</li>
+            <li><b>Shock as soon as possible</b> — biphasic 120–200 J per the manufacturer's recommendation.</li>
+            <li>Epinephrine 1 mg IV/IO every 3–5 minutes, after the initial defibrillation attempts.</li>
+            <li>Shock-refractory VF/pVT: amiodarone 300 mg (second dose 150 mg) or lidocaine.</li>
+            <li>Search for and treat the Hs &amp; Ts throughout.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>Adult arrest — non-shockable (PEA / asystole)</summary>
+          <ol class="refsteps">
+            <li>CPR plus epinephrine 1 mg IV/IO <b>as soon as feasible</b>, every 3–5 minutes.</li>
+            <li>No shocks — a non-shockable rhythm is never shocked; shocking only adds pauses.</li>
+            <li>The Hs &amp; Ts are the treatment: hypovolemia, hypoxia, hydrogen ion (acidosis), hypo/hyperkalemia, hypothermia — tension pneumothorax, tamponade, toxins, thrombosis (pulmonary and coronary).</li>
+            <li>Confirm asystole properly (leads, connections, more than one view) before accepting it.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>Adult bradycardia — with a pulse</summary>
+          <ol class="refsteps">
+            <li>Unstable means hypotension, altered mentation, ischemic chest pain, or acute heart failure — treat, don't watch.</li>
+            <li>Atropine 1 mg IV every 3–5 minutes, maximum 3 mg.</li>
+            <li>If atropine fails: transcutaneous pacing <b>or</b> an epinephrine/dopamine infusion — don't let drug attempts delay pacing in an unstable patient.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>Adult tachycardia — with a pulse</summary>
+          <ol class="refsteps">
+            <li>Unstable: <b>synchronized cardioversion</b> — narrow regular (SVT/flutter) 50–100 J; atrial fibrillation ≥200 J biphasic (2025); monomorphic VT with a pulse 100 J.</li>
+            <li>Stable narrow-complex: vagal maneuvers first, then adenosine 6 mg rapid IV push; second dose 12 mg.</li>
+            <li>VT <i>with</i> a pulse is cardioverted synchronized — an unsynchronized shock on a perfusing rhythm can land on the T wave (R-on-T) and trigger VF.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>After ROSC — the first hour</summary>
+          <ol class="refsteps">
+            <li>Oxygen: titrate to SpO₂ about 92–98% — avoid hyperoxia as well as hypoxia. Ventilate to normocapnia.</li>
+            <li>Support the blood pressure (fluids / vasopressors per protocol) and check glucose.</li>
+            <li>12-lead ECG early — STEMI activates the cath lab.</li>
+            <li>Patients who don't follow commands: temperature control in the 32–37.5 °C range for at least 36 hours (2025 guidance).</li>
+            <li>Keep hunting the cause — the Hs &amp; Ts still apply after ROSC.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>PALS — what it is</summary>
+          <p>Pediatric Advanced Life Support covers recognition and treatment of infants and children in respiratory failure, shock, and cardiac arrest. Almost everything is weight-based, and most pediatric arrests start as respiratory failure — oxygenation and ventilation come first. It builds on pediatric BLS; the card is valid <b>2 years</b>.</p>
+        </details>
+        <details>
+          <summary>Peds arrest — key numbers</summary>
+          <ol class="refsteps">
+            <li>CPR: 30:2 single rescuer, 15:2 with two rescuers.</li>
+            <li>Shockable: defibrillate <b>2 J/kg</b>, then <b>4 J/kg</b>; later shocks ≥4 J/kg, max 10 J/kg or the adult dose.</li>
+            <li>Epinephrine 0.01 mg/kg IV/IO — that's <b>0.1 mL/kg of the 0.1 mg/mL</b> concentration — every 3–5 minutes, max 1 mg.</li>
+            <li>Shock-refractory VF/pVT: amiodarone 5 mg/kg (max 300 mg per dose; cumulative max 15 mg/kg).</li>
+            <li>Non-shockable: epinephrine as soon as possible, plus the Hs &amp; Ts.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>Peds bradycardia, tachycardia &amp; shock</summary>
+          <ol class="refsteps">
+            <li><b>Bradycardia:</b> oxygenate and ventilate first — most peds bradycardia is hypoxia. Heart rate under 60 with poor perfusion despite that: start CPR. Then epinephrine 0.01 mg/kg; atropine 0.02 mg/kg (min 0.1 mg, max 0.5 mg, may repeat once); pacing if refractory.</li>
+            <li><b>Tachycardia:</b> unstable → synchronized cardioversion 0.5–1 J/kg, escalate to 2 J/kg. Stable SVT: vagal, then adenosine 0.1 mg/kg rapid push (max 6 mg), second dose 0.2 mg/kg (max 12 mg).</li>
+            <li><b>Shock &amp; fluids:</b> isotonic boluses in 10–20 mL/kg aliquots, reassessing after each. Check glucose early — hypoglycemia treatment is D10, 5 mL/kg (0.5 g/kg, max 25 g).</li>
+          </ol>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2>Certification resources</h2>
+        <p>Renewing a card? These are the official doors. Addresses are shown as text — Responder Wallet never connects to the internet — so type one into your browser, book the course, then add the new card in Cert Wallet so its expiry alerts work for you.</p>
+        <div class="linkblock"><div class="lt">AHA Atlas — find a BLS / ACLS / PALS course</div><div class="lu">atlas.heart.org</div></div>
+        <div class="linkblock"><div class="lt">AHA CPR training — course formats incl. HeartCode blended learning</div><div class="lu">cpr.heart.org</div></div>
+        <div class="linkblock"><div class="lt">AHA eCards — claim and verify your card</div><div class="lu">ecards.heart.org</div></div>
+        <div class="linkblock"><div class="lt">NREMT — national certification &amp; recertification</div><div class="lu">nremt.org</div></div>
+        <div class="linkblock"><div class="lt">Florida DOH — EMT &amp; paramedic licensing and renewal</div><div class="lu">floridahealth.gov/licensing-and-regulation/emt-paramedics</div></div>
+        <div class="linkblock"><div class="lt">CE Broker — verify your official Florida CE record</div><div class="lu">cebroker.com</div></div>
+        <button class="btn" id="ref-certs-btn" type="button">Add the new card in Cert Wallet</button>
+        <p class="muted">BLS, ACLS and PALS cards are valid 2 years, through the end of the month printed on the card — there is no grace period, so book before the month runs out.</p>
+      </div>
+
+      <div class="card">
+        <h2>Practice scenario</h2>
+        <p class="muted">One scenario, the way it unfolds on a real sidewalk. Pick an action at each step — you get the reasoning either way. Training aid only.</p>
+        <div id="scn-area"></div>
+      </div>
+    </section>
+
+    <!-- State Reference (v1.3) -->
+    <section id="view-stateref" class="hidden">
+      <button class="backbar" type="button" data-backbtn>‹ <span data-backlabel>Back</span></button>
+      <div class="card">
+        <h2>State reference</h2>
+        <label for="sr-state">State</label>
+        <select id="sr-state"></select>
+        <p class="muted">Official doors only — your state EMS office and the national registry. Links open in your phone's browser; Responder Wallet itself never connects to the internet. The address is printed under every link, so you can type it yourself instead.</p>
+      </div>
+      <div class="card">
+        <h2 id="sr-office-name">State EMS office</h2>
+        <div id="sr-links"></div>
+      </div>
+      <div class="card">
+        <h2>Renewal &amp; CE — <span id="sr-state-name2"></span></h2>
+        <p id="sr-summary"></p>
+        <div id="sr-hours"></div>
+        <p class="muted" id="sr-source"></p>
+      </div>
+      <div class="card">
+        <h2>The national layer — NREMT</h2>
+        <p>Most states build on national certification. The National Registry (NREMT) renews every <b>2 years</b> under the <b>NCCP model</b>: EMT — 40 hours (20 national / 10 state or local / 10 individual); Paramedic — 60 hours (30 / 15 / 15). Keeping your NREMT current often covers a large part of your state renewal — your state office above has the final word for your state.</p>
+        <div class="statelink" data-open-link="https://www.nremt.org"><span class="go">↗</span><div class="lt">NREMT — National Registry of EMTs</div><div class="lu">nremt.org</div></div>
+        <button class="btn secondary" id="sr-nremt-btn" type="button">Track my NREMT in Cert Wallet</button>
+      </div>
+      <div class="card">
+        <h2>Moving states?</h2>
+        <p>Certification does not automatically follow you. Most states offer reciprocity or endorsement for a current license from another state — usually built on a current NREMT certification — but every state sets its own process and paperwork. Before you move: keep your NREMT current, save copies of every card and CE record (Backup, above), then start with the new state's EMS office on this page and the NREMT link above. Your records in this wallet travel with you either way.</p>
+      </div>
+    </section>
+
+    <!-- Pro -->
+    <section id="view-pro" class="hidden">
+      <button class="backbar" type="button" data-backbtn>‹ <span data-backlabel>Back</span></button>
+      <div class="card">
+        <h2>Responder Wallet Pro</h2>
+        <p id="pro-status"></p>
+        <h3>What Pro adds</h3>
+        <ul class="prolist">
+          <li><b>CE Tracker</b> — log hours, compliance rollups, exact deficits</li>
+          <li><b>Requirement templates</b> — savable rule sets per role and cycle</li>
+          <li><b>Document attachments</b> — a photo or PDF on any cert or CE entry</li>
+          <li><b>Unlimited credentials</b> — the free wallet holds 5</li>
+          <li><b>Multiple profiles</b> — a separate wallet per role or job</li>
+          <li><b>Compliance report</b> — a printable summary of CE, certs and status</li>
+        </ul>
+        <p class="muted">Always free: cert tracking with expiry alerts (first 5 credentials), the Exposure Log with CSV export and its printable report, full backup/restore, and the complete AHA Reference. Pro is a <b>one-time</b> purchase — no subscription.</p>
+        <button class="btn" id="pro-buy" type="button">Unlock Pro — $0.99</button>
+        <button class="btn secondary" id="pro-restore" type="button">Restore purchase</button>
+        <p class="muted" id="pro-note"></p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="scrim" id="attScrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Attachment">
+    <div class="grab"></div>
+    <h3 id="attTitle">Attachment</h3>
+    <img id="attImg" class="attthumb" alt="Attached document">
+    <p class="attname" id="attName"></p>
+    <button class="btn" id="attDownload" type="button">Download original</button>
+    <button class="btn secondary" id="attClose" type="button">Close</button>
+  </div>
+</div>
+
+<div id="printArea"></div>
+
+<script>
+"use strict";
+/* ================= Responder Wallet — local-first prototype =================
+   All data lives in this browser's localStorage. Nothing is sent anywhere.   */
+var LS_KEY = "responderWallet.v1";
+
+/* Florida CE rules as EDITABLE CONFIG DATA (verified 2026-11-04,
+   FAC 64J-1.008 EMT / 64J-1.009 Paramedic). Never hard-code rule numbers
+   in logic — always read them from state.rules. */
+var DEFAULT_RULES = {
+  "EMT":       { totalHours: 30, pedsHours: 2, cycleYears: 2, requiredCard: "CPR",
+                 source: "FAC 64J-1.008(2): 30h refresher incl. >=2h pediatric + current CPR" },
+  "Paramedic": { totalHours: 30, pedsHours: 2, cycleYears: 2, requiredCard: "ACLS",
+                 source: "FAC 64J-1.009(2): 30h refresher incl. >=2h pediatric + current ACLS" }
+};
+/* ================= v1.3 — state reference data =================
+   One record per state + DC, injected at build time by inject-states.py
+   from states.json. Every fact traces to the state's OFFICIAL EMS office
+   pages (checked 2026-11-18; full mapping in SOURCES.md). status is
+   "sourced" when the office publishes an hour total + cycle, "varies"
+   when it does not (agency-set CE, NREMT-directed renewal, CME model) —
+   a "varies" state NEVER shows an invented number. */
+var STATES = [{"abbr":"AL","ceUrl":null,"certUrl":"https://www.alabamapublichealth.gov/ems/licensure.html","emt":null,"medic":null,"name":"Alabama","office":"Alabama Department of Public Health — Office of Emergency Medical Services","officeUrl":"https://www.alabamapublichealth.gov/ems/licensure.html","sources":["https://www.alabamapublichealth.gov/ems/licensure.html"],"status":"varies","summary":"Alabama renews EMS licenses through the ADPH Office of EMS (renewal window January 1 to March 31). The office's licensure page does not print a single CE hour total — continuing education follows ADPH's NREMT-based rules, so confirm your level's requirement with the office."},{"abbr":"AK","ceUrl":"https://emsdata.chems.alaska.gov:443/lms/public/controller.cfm?method=fileController.downloadFile&fileID=76C8597D-EFB4-F011-AD1F-0251AFB7AC05","certUrl":"https://health.alaska.gov/en/services/ems-certification/","emt":{"cycle":2,"hours":40,"note":"Alaska's entry EMT level is called EMT-1. EMT-2, EMT-3, and AEMT sit at 50 hours."},"medic":{"cycle":2,"hours":60},"name":"Alaska","office":"Alaska Office of Emergency Medical Services (OEMS), Alaska Department of Health, Division of Public Health","officeUrl":"https://health.alaska.gov/en/division-of-public-health/rural-community-health/emergency-medical-services-ems/","sources":["https://health.alaska.gov/en/services/ems-certification/","https://emsdata.chems.alaska.gov:443/lms/public/controller.cfm?method=fileController.downloadFile&fileID=76C8597D-EFB4-F011-AD1F-0251AFB7AC05"],"status":"sourced","summary":"Alaska relicenses every 2 years using the NREMT's NCCP continuing-education model: EMT-1 (the entry EMT level) requires 40 hours of CME and paramedics 60 hours. A one-time 4-hour National TIM Responder course has also been mandatory since April 1, 2025."},{"abbr":"AZ","ceUrl":"https://www.azdhs.gov/preparedness/emergency-medical-services-trauma-system/index.php","certUrl":"https://www.azdhs.gov/preparedness/emergency-medical-services-trauma-system/index.php","emt":{"cycle":2,"hours":24,"note":"The 24-hour CE route requires at least 240 hours worked during the cycle; otherwise recertify by refresher course, challenge exam, or current NREMT certification."},"medic":{"cycle":2,"hours":48},"name":"Arizona","office":"Arizona Department of Health Services, Bureau of Emergency Medical Services & Trauma System (BEMSTS)","officeUrl":"https://www.azdhs.gov/preparedness/emergency-medical-services-trauma-system/index.php","sources":["https://www.azdhs.gov/preparedness/emergency-medical-services-trauma-system/index.php","Ariz. Admin. Code R9-25-404 and R9-25-401 (read via the ADHS EMCT FAQ)"],"status":"sourced","summary":"Arizona certifies providers as EMCTs on a 2-year cycle. EMTs recertify with 24 hours of CE; AEMTs, EMT-I(99)s, and paramedics recertify with 48 hours. Refresher-course, challenge-exam, and current-NREMT routes also exist at both levels."},{"abbr":"AR","ceUrl":"https://aremslicense.adh.arkansas.gov/lms/public/file/cms/2025/12/3/EMT%20Renewal%202026.pdf","certUrl":"https://aremslicense.adh.arkansas.gov/lms/public/file/cms/2025/12/3/EMT%20Renewal%202026.pdf","emt":{"cycle":2,"hours":40},"medic":{"cycle":2,"hours":60},"name":"Arkansas","office":"Arkansas Department of Health — Section of EMS","officeUrl":"https://aremslicense.adh.arkansas.gov","sources":["https://aremslicense.adh.arkansas.gov/lms/public/file/cms/2025/12/3/EMT%20Renewal%202026.pdf"],"status":"sourced","summary":"EMTs renew every 2 years with 40 hours of CE; paramedics every 2 years with 60 hours. Both follow the NREMT model with an Arkansas-specific local component, and your NREMT renewal is documented before the state renewal is processed."},{"abbr":"CA","ceUrl":"https://emsa.ca.gov/wp-content/uploads/sites/71/2022/09/EMT_Certification_Requirements_Fees_6.9.21.pdf","certUrl":"https://emsa.ca.gov/Paramedic/","emt":{"cycle":2,"hours":24,"note":"Your EMT certificate is issued by your local EMS agency (LEMSA) certifying entity under state-set minimums — fees and processing are local, not state."},"medic":{"cycle":2,"hours":48},"name":"California","office":"California Emergency Medical Services Authority (EMSA)","officeUrl":"https://emsa.ca.gov/","sources":["https://emsa.ca.gov/wp-content/uploads/sites/71/2022/09/EMT_Certification_Requirements_Fees_6.9.21.pdf","https://emsa.ca.gov/wp-content/uploads/sites/71/2024/03/Audit_Renewal_Packet_2024_01.pdf"],"status":"sourced","summary":"In California, EMTs are certified by local EMS agencies (LEMSAs), not the state, on a 2-year cycle — renewing with 24 hours of CE or an approved 24-hour refresher, plus a skills competency verification. Paramedics are licensed by the state EMS Authority on a 2-year cycle with a minimum of 48 hours of CE, at least half of it instructor-based."},{"abbr":"CO","ceUrl":"https://www.sos.state.co.us/CCR/GenerateRulePdf.do?ruleVersionId=5205","certUrl":"https://cdphe.colorado.gov/emergency-care/emergency-medical-services/ems-providers/ems-provider-certification","emt":{"cycle":3,"hours":36},"medic":{"cycle":3,"hours":50},"name":"Colorado","office":"Colorado Department of Public Health and Environment (CDPHE), EMS Provider Certification","officeUrl":"https://cdphe.colorado.gov/emergency-care/emergency-medical-services","sources":["https://cdphe.colorado.gov/emergency-care/emergency-medical-services/ems-providers/ems-provider-certification","https://www.sos.state.co.us/CCR/GenerateRulePdf.do?ruleVersionId=5205"],"status":"sourced","summary":"Colorado certificates run 3 years. EMTs renew with 36 hours of CE and paramedics with 50 — and a current valid NREMT certification is accepted as proof of CE and skills for renewal instead of documenting the hours."},{"abbr":"CT","ceUrl":"https://portal.ct.gov/dph/-/media/departments-and-agencies/dph/dph/ems/pdf/training/2025-recertification-requirements.pdf?rev=2b6d834bd020415ab5bcd3fc03e3a584&hash=53CDE8F76D2E4E1BD4C29AC58E2A1ED5","certUrl":"https://portal.ct.gov/dph/emergency-medical-services/licensing--certificaton/emt-renewalrecertification","emt":{"cycle":2,"hours":40},"medic":{"cycle":1,"hours":null,"note":"Paramedics hold a license, not a certification. It renews every year, and Connecticut requires no CE hours for the state license itself (in practice, medical direction and NREMT still expect CME)."},"name":"Connecticut","office":"Office of Emergency Medical Services (OEMS), Connecticut Department of Public Health","officeUrl":"https://portal.ct.gov/dph/emergency-medical-services/licensing--certificaton/emt-renewalrecertification","sources":["https://portal.ct.gov/dph/-/media/departments-and-agencies/dph/dph/ems/pdf/training/2025-recertification-requirements.pdf?rev=2b6d834bd020415ab5bcd3fc03e3a584&hash=53CDE8F76D2E4E1BD4C29AC58E2A1ED5","https://portal.ct.gov/dph/-/media/departments-and-agencies/dph/dph/ems/pdf/training/ems-ed-train-manual-2024-11.pdf","https://portal.ct.gov/dph/emergency-medical-services/licensing--certificaton/emt-renewalrecertification"],"status":"sourced","summary":"Connecticut EMTs renew every 2 years with 40 hours of continuing education (the NREMT requirement, adopted July 1, 2025). Paramedics hold a license, not a certification: it renews every year and Connecticut requires no CE hours for the state license itself."},{"abbr":"DE","ceUrl":"https://regulations.delaware.gov/api/AdminCode/title24/1700/e24af5d4-87a2-41f5-b8a6-eff2aaafeafd","certUrl":"https://statefirecommission.delaware.gov/certifications/","emt":{"cycle":2,"hours":null,"note":"EMT certificates are valid for 2 years. Recertification runs through a renewed National Registry card and an approved CPR card — Delaware publishes no single state EMT hour total."},"medic":{"cycle":2,"hours":72},"name":"Delaware","office":"Delaware State Fire Prevention Commission / State Fire School (EMT) · Board of Medical Licensure and Discipline (Paramedic) · Office of EMS, Delaware DHSS (system oversight)","officeUrl":"https://dhss.delaware.gov/dph/homepage/about/sections/emsps/","sources":["https://statefirecommission.delaware.gov/certifications/","https://regulations.delaware.gov/api/AdminCode/title24/1700/e24af5d4-87a2-41f5-b8a6-eff2aaafeafd","https://dhss.delaware.gov/dph/homepage/about/sections/emsps/"],"status":"sourced","summary":"Delaware splits certification across three authorities: EMTs are certified by the State Fire Prevention Commission / State Fire School, paramedics by the Board of Medical Licensure and Discipline, and the DHSS Office of EMS oversees the system. EMT certificates run 2 years and recertify through a renewed National Registry card; paramedics recertify every 2 years with 72 hours of education — a 48-hour paramedic refresher plus 24 hours of continuing medical education — and must also hold current NREMT registration and CPR, ACLS, PALS, and PHTLS (or BTLS-Advanced) cards."},{"abbr":"DC","ceUrl":"http://www.dcregs.dc.gov/Common/DCMR/RuleList.aspx?ChapterNum=29-5","certUrl":"https://dchealth.dc.gov/service/emergency-medical-services","emt":null,"medic":null,"name":"District of Columbia","office":"DC Health (District of Columbia Department of Health), Emergency Medical Services Program","officeUrl":"https://dchealth.dc.gov/service/emergency-medical-services","sources":["https://dchealth.dc.gov/service/emergency-medical-services","http://www.dcregs.dc.gov/Common/DCMR/RuleList.aspx?ChapterNum=29-5","29 DCMR §515 (certificate term and NREMT-maintenance duty, read in full)"],"status":"varies","summary":"DC EMS provider certificates are valid for no more than 2 years (expiring June 30). DC does not publish its own CE hour total — renewal requires maintaining a valid NREMT certification at the same or greater level as your DC certification, and you must be sponsored by a District-certified EMS agency."},{"abbr":"FL","ceUrl":null,"certUrl":"https://www.floridahealth.gov/licensing-and-regulation/emt-paramedics/index.html","emt":{"cycle":2,"hours":30},"medic":{"cycle":2,"hours":30},"name":"Florida","office":"Florida Department of Health — EMT & Paramedic Licensing","officeUrl":"https://www.floridahealth.gov/licensing-and-regulation/emt-paramedics/index.html","sources":["https://www.floridahealth.gov/licensing-and-regulation/emt-paramedics/index.html","Florida Administrative Code 64J-1.008 (EMT) and 64J-1.009 (Paramedic)"],"status":"sourced","summary":"EMTs and paramedics renew every 2 years with 30 hours of refresher training — including at least 2 hours of pediatric content — plus a current CPR card for EMTs and a current ACLS card for paramedics. Providers report your hours to CE Broker; check your official record there."},{"abbr":"GA","ceUrl":"https://dph.georgia.gov/EMS/ems-education/continuing-education","certUrl":"https://dph.georgia.gov/EMS/frequently-asked-questions-faqs","emt":{"cycle":2,"hours":40},"medic":{"cycle":2,"hours":40,"note":"40 hours applies to licenses expiring on or before March 31, 2028. Under DPH's published table it rises to 60 hours for licenses expiring on or after March 31, 2029."},"name":"Georgia","office":"Georgia Department of Public Health, Office of EMS and Trauma","officeUrl":"https://dph.georgia.gov/EMS","sources":["https://dph.georgia.gov/EMS/ems-education/continuing-education","https://dph.georgia.gov/media/92296/download"],"status":"sourced","summary":"All Georgia medic licenses renew every 2 years. For licenses expiring on or before March 31, 2028, both EMTs and paramedics need 40 hours of state- or CAPCE-approved CE (paramedics rise to 60 hours for licenses expiring on or after March 31, 2029). NREMT renewal is explicitly not required for Georgia recertification; CE carries mandated topic minimums, and BLS is required for all levels (ACLS for paramedics)."},{"abbr":"HI","ceUrl":"https://health.hawaii.gov/ems/home/ems-laws-and-administrative-rules-that-relate-to-ems-2/subchapter-7-certifying-emergency-medical-service-personnel/%C2%A716-85-55-recertification-requirements/","certUrl":"https://cca.hawaii.gov/pvl/boards/medical/","emt":{"cycle":2,"hours":72,"note":"The 72 hours is a 24-hour refresher plus 48 hours of additional CE combined — not 72 hours of CE alone. A current NREMT certificate satisfies recertification outright."},"medic":{"cycle":2,"hours":72,"note":"The 72 hours is a 48-hour refresher (including ACLS) plus 24 hours of additional CE combined — not 72 hours of CE alone. A current NREMT certificate satisfies recertification outright."},"name":"Hawaii","office":"Hawaii Medical Board, Department of Commerce and Consumer Affairs (DCCA) — personnel certification; EMS system office: Hawaii Department of Health, EMS & Injury Prevention Systems Branch","officeUrl":"https://cca.hawaii.gov/pvl/boards/medical/","sources":["https://cca.hawaii.gov/pvl/boards/medical/","https://health.hawaii.gov/ems/home/ems-laws-and-administrative-rules-that-relate-to-ems-2/subchapter-7-certifying-emergency-medical-service-personnel/%C2%A716-85-55-recertification-requirements/"],"status":"sourced","summary":"Hawaii EMTs and paramedics renew every 2 years (by January 31 of even-numbered years). A current NREMT certificate satisfies recertification outright; otherwise EMT-Basics complete a 24-hour refresher plus 48 hours of additional CE, and paramedics a 48-hour refresher (including ACLS) plus 24 hours of additional CE. Certificates are issued by the Hawaii Medical Board (DCCA); the Department of Health runs the EMS system."},{"abbr":"ID","ceUrl":null,"certUrl":"https://ems.idaho.gov/personnel/","emt":null,"medic":null,"name":"Idaho","office":"Idaho Bureau of Emergency Medical Services, Idaho Department of Health and Welfare","officeUrl":"https://ems.idaho.gov/","sources":["https://ems.idaho.gov/personnel/"],"status":"varies","summary":"Idaho issues 3-year EMR/EMT licenses and 2-year AEMT/Paramedic licenses (renewal through the IGEMS portal; agency affiliation required), but the Bureau's personnel pages state no CE hour totals — Idaho consolidated its CE rules in 2025, so confirm the current requirement with the Bureau before your cycle ends."},{"abbr":"IL","ceUrl":"https://www.ilga.gov/commission/jcar/admincode/077/077005150D05900R.html","certUrl":"https://dph.illinois.gov/topics-services/emergency-preparedness-response/ems/licensing","emt":{"cycle":4,"hours":60},"medic":{"cycle":4,"hours":100},"name":"Illinois","office":"Illinois Department of Public Health (IDPH), Division of Emergency Medical Services and Highway Safety","officeUrl":"https://dph.illinois.gov/topics-services/emergency-preparedness-response/ems/licensing","sources":["https://www.ilga.gov/commission/jcar/admincode/077/077005150D05900R.html","210 ILCS 50/3.50 (EMS Systems Act)"],"status":"sourced","summary":"Illinois EMTs renew every 4 years with 60 hours of approved CE; paramedics renew every 4 years with 100 hours. Most licensees document CE through their EMS System with their Medical Director's recommendation; licensees not in a system use IDPH independent renewal. Current CPR for Healthcare Providers is required."},{"abbr":"IN","ceUrl":"https://www.in.gov/dhs/ems/individual-certifications/","certUrl":"https://www.in.gov/dhs/ems/individual-certifications/","emt":{"cycle":2,"hours":40},"medic":{"cycle":2,"hours":72},"name":"Indiana","office":"Indiana Department of Homeland Security (IDHS), EMS Division / Indiana Emergency Medical Services Commission","officeUrl":"https://www.in.gov/dhs/ems/individual-certifications/","sources":["https://www.in.gov/dhs/ems/individual-certifications/","836 IAC 4-4-2 (EMT: 40 hours every 2 years)","836 IAC 4-9-5 (Paramedic: 72 hours every 2 years)"],"status":"sourced","summary":"Indiana EMTs renew every 2 years with 40 hours of CE; paramedics — who are licensed in Indiana, not certified — renew every 2 years with 72 hours. CE is reported on the IDHS CE report forms, and a current NREMT card can evidence part of the requirement."},{"abbr":"IA","ceUrl":"https://hhs.iowa.gov/media/10707/download","certUrl":"https://hhs.iowa.gov/public-health/emergency-medical-services-trauma","emt":null,"medic":null,"name":"Iowa","office":"Iowa Department of Health and Human Services, Bureau of Emergency Medical and Trauma Services (BETS)","officeUrl":"https://hhs.iowa.gov/public-health/emergency-medical-services-trauma","sources":["https://hhs.iowa.gov/media/10707/download","Iowa Admin. Code 641—131.6 (core-CEH table; totals in transition under ARC 0597D, effective 2026-11-01)"],"status":"varies","summary":"Iowa certification is valid for 2 years and can be renewed either with current NREMT registration or with state 'core' CE hours — but the core-hour totals changed under an adopted rulemaking effective November 1, 2026, and the posted HHS guidance and the new rule do not yet agree on the totals. Check the current HHS renewal guidance before relying on any number."},{"abbr":"KS","ceUrl":"https://www.ksbems.org/ems/?page_id=48","certUrl":"https://www.ksbems.org/ems/?page_id=48","emt":{"cycle":2,"hours":28},"medic":{"cycle":2,"hours":60},"name":"Kansas","office":"Kansas Board of Emergency Medical Services","officeUrl":"https://www.ksbems.org/ems/?page_id=48","sources":["https://www.ksbems.org/ems/?page_id=48","K.A.R. 109-6-2"],"status":"sourced","summary":"EMTs renew every 2 years with 28 hours of CE; paramedics every 2 years with 60 hours. Renewal is online through the Board's licensing portal, and correspondence or online CE must be CAPCE-approved to count."},{"abbr":"KY","ceUrl":"https://kbems.ky.gov/Documents/2023%20CE-Renewal%20Requirements%2006-19-23.pdf","certUrl":"https://kbems.ky.gov/Certification-And-Licensure/Pages/default.aspx","emt":{"cycle":2,"hours":20},"medic":{"cycle":2,"hours":30},"name":"Kentucky","office":"Kentucky Board of Emergency Medical Services (KBEMS)","officeUrl":"https://kbems.ky.gov/","sources":["https://kbems.ky.gov/Education/Documents/Paramedic_Renewal_Requirements_2026-05-26.pdf","https://kbems.ky.gov/Documents/2023%20CE-Renewal%20Requirements%2006-19-23.pdf","https://kbems.ky.gov/Certification-And-Licensure/Pages/default.aspx","202 KAR 7:301 §3"],"status":"sourced","summary":"Kentucky renews every 2 years and requires only the NCCP National Component — 20 hours for EMTs and 30 for paramedics — or current NREMT certification, plus Kentucky's required training topics (including pediatric content and one-time HIV/AIDS training). The full NREMT totals listed by commercial CE sites are not Kentucky's requirement."},{"abbr":"LA","ceUrl":"https://ldh.la.gov/bureau-of-emergency-medical-services/ems-education","certUrl":"https://www.ldh.la.gov/assets/oph/ems/2025/EMSCredentialing/Licensing-overview12122025.pdf","emt":null,"medic":null,"name":"Louisiana","office":"Louisiana Department of Health — Bureau of Emergency Medical Services","officeUrl":"https://ldh.la.gov/bureauofemergencymedicalservices","sources":["https://www.ldh.la.gov/assets/oph/ems/2025/EMSCredentialing/Licensing-overview12122025.pdf","https://ldh.la.gov/bureau-of-emergency-medical-services/ems-education"],"status":"varies","summary":"Louisiana licenses run on a 2-year cycle. Renewal means completing the CE requirements listed on the NREMT website and renewing your National Registry certification first — Louisiana's own pages do not print a separate state hour total."},{"abbr":"ME","ceUrl":"https://www.maine.gov/ems/index.php/licensing/renewal","certUrl":"https://www.maine.gov/ems/index.php/licensing/renewal","emt":{"cycle":2,"hours":52},"medic":{"cycle":2,"hours":72},"name":"Maine","office":"Maine Emergency Medical Services (Maine EMS), Maine Department of Public Safety","officeUrl":"https://www.maine.gov/ems/","sources":["https://www.maine.gov/ems/index.php/licensing/renewal","https://www.maine.gov/ems/sites/maine.gov.ems/files/inline-files/20200825CEHRequirements_0.pdf"],"status":"sourced","summary":"Maine EMTs renew every 2 years with 52 hours of continuing education (CEHs); paramedics renew every 2 years with 72 CEHs. You can submit a current NREMT card instead of the CEH record."},{"abbr":"MD","ceUrl":"http://miemss.org/home/Portals/0/Docs/EducationCert/MD-NCCP-Factsheet-202103.pdf?ver=oYxmN_UlxnpVEtvv3trh0A%3d%3d","certUrl":"https://www.miemss.org/home/ems-providers/initial-certification","emt":{"cycle":3,"hours":24},"medic":{"cycle":2,"hours":60,"note":"The 60 hours is the NREMT NCCP total: Maryland requires paramedics to maintain active NREMT registration, and MIEMSS prints the NCCP figure on its own factsheet. Maryland sets no separate state total for paramedics."},"name":"Maryland","office":"Maryland Institute for Emergency Medical Services Systems (MIEMSS)","officeUrl":"https://www.miemss.org","sources":["http://miemss.org/home/Portals/0/Docs/EducationCert/MD-NCCP-Factsheet-202103.pdf?ver=oYxmN_UlxnpVEtvv3trh0A%3d%3d","https://mgaleg.maryland.gov/pubs/committee/AELR/25-010P-Regulation.pdf","http://www.miemss.org/home/ems-providers"],"status":"sourced","summary":"Maryland is asymmetric: EMTs renew every 3 years with 24 hours of CE (or by holding current active NREMT registration), plus the most recent Annual EMS Protocol Updates and a skills verification. Paramedics renew on the 2-year NREMT cycle and must maintain active NREMT paramedic registration, which requires 60 hours of CE."},{"abbr":"MA","ceUrl":"https://www.mass.gov/how-to/renew-your-emt-advanced-emt-or-paramedic-certification","certUrl":"https://www.mass.gov/how-to/renew-your-emt-advanced-emt-or-paramedic-certification","emt":{"cycle":2,"hours":40},"medic":{"cycle":2,"hours":60},"name":"Massachusetts","office":"Office of Emergency Medical Services (OEMS), Massachusetts Department of Public Health","officeUrl":"https://www.mass.gov/orgs/office-of-emergency-medical-services","sources":["https://stage.mass.gov/doc/ar-2-212-emt-continuing-education-standards-updated-september-2023-0/download","https://www.mass.gov/how-to/renew-your-emt-advanced-emt-or-paramedic-certification"],"status":"sourced","summary":"Massachusetts EMTs renew every 2 years with 40 hours of continuing education under the national NCCP model; paramedics renew every 2 years with 60 hours. Renewal is two steps: complete your training profile on NREMT.org, then file the state application in eLicensing."},{"abbr":"MI","ceUrl":"https://ars.apps.lara.state.mi.us/AdminCode/DownloadAdminCodeFile?FileName=R+325.22301+to+R+325.24118.pdf&ReturnHTML=True","certUrl":"https://www.michigan.gov/en/mdhhs/inside-mdhhs/legislationpolicy/ems","emt":{"cycle":3,"hours":30},"medic":{"cycle":3,"hours":45},"name":"Michigan","office":"Michigan Department of Health and Human Services (MDHHS), Bureau of EMS, Trauma, and Preparedness","officeUrl":"https://www.michigan.gov/en/mdhhs/inside-mdhhs/legislationpolicy/ems","sources":["https://ars.apps.lara.state.mi.us/AdminCode/DownloadAdminCodeFile?FileName=R+325.22301+to+R+325.24118.pdf&ReturnHTML=True","https://www.michigan.gov/en/mdhhs/inside-mdhhs/legislationpolicy/ems"],"status":"sourced","summary":"Michigan counts CE in credits (one credit is 50–60 minutes of instruction). EMTs renew every 3 years with 30 continuing education credits; paramedics renew every 3 years with 45 credits, in categories prescribed by MDHHS. A current CPR credential is also required."},{"abbr":"MN","ceUrl":"https://mn.gov/oems/ems-providers/renewal-information/","certUrl":"https://mn.gov/oems/ems-providers/renewal-information/","emt":null,"medic":null,"name":"Minnesota","office":"Minnesota Office of Emergency Medical Services (OEMS)","officeUrl":"https://mn.gov/oems/","sources":["https://mn.gov/oems/ems-providers/renewal-information/","https://mn.gov/oems/assets/EDUCATION%20--OEMS%20EMT%20Renewal%20Options%2003%202026_tcm1221-662835.pdf","Minn. Stat. § 144E.28, subd. 7"],"status":"varies","summary":"Minnesota certification renews every 2 years, but there is no single CE total: EMTs choose among NREMT recertification by exam, the 40-hour NREMT NCCP, a 24-hour state refresher (state-only), or 48 hours of CE; paramedics choose among NREMT pathways including the 60-hour NCCP, or 48 hours of CE. Certifications expire March 31 of the expiration year — check OEMS for the current option list."},{"abbr":"MS","ceUrl":null,"certUrl":"http://msdh.ms.gov/msdhsite/_static/30,0,99.html","emt":null,"medic":null,"name":"Mississippi","office":"Mississippi State Department of Health — Bureau of Emergency Medical Services","officeUrl":"http://msdh.ms.gov/msdhsite/_static/30,0,99.html","sources":["http://msdh.ms.gov/msdhsite/_static/30,0,99.html","Mississippi EMS Rules, Title 15 Part 12 Subpart 31, Rule 6.7"],"status":"varies","summary":"Mississippi EMT and Paramedic certification runs on a 2-year cycle and is satisfied by meeting the NREMT recertification requirements and holding current NREMT certification — the state rules point to the National Registry rather than printing their own hour total."},{"abbr":"MO","ceUrl":"https://health.mo.gov/providers/emergency-medical-services/emt-and-paramedic-licensing-information","certUrl":"https://health.mo.gov/providers/emergency-medical-services/emt-and-paramedic-licensing-information","emt":{"cycle":5,"hours":100},"medic":{"cycle":5,"hours":144},"name":"Missouri","office":"Missouri Department of Health and Senior Services (DHSS), Bureau of Emergency Medical Services (BEMS)","officeUrl":"https://health.mo.gov/providers/emergency-medical-services/emt-and-paramedic-licensing-information","sources":["https://health.mo.gov/providers/emergency-medical-services/emt-and-paramedic-licensing-information","RSMo § 190.142 (5-year license period)","19 CSR 30-40.342 (CE pathway totals)"],"status":"sourced","summary":"Missouri runs the longest cycle in this set: EMTs relicense every 5 years with 100 hours of continuing education, and paramedics every 5 years with 144 hours — or either level can relicense with current NREMT certification instead. Relicensure applications are filed 30 to 120 days before expiration."},{"abbr":"MT","ceUrl":"https://dli.mt.gov/_docs/rules/MAR-NOTICE-NO-2025-149.1pro-arm.pdf","certUrl":"http://boards.bsd.dli.mt.gov/Emergency-Care-Provider-Program/","emt":null,"medic":null,"name":"Montana","office":"Montana Emergency Care Provider (ECP) Program, Montana Department of Labor & Industry","officeUrl":"http://boards.bsd.dli.mt.gov/Emergency-Care-Provider-Program/","sources":["http://boards.bsd.dli.mt.gov/Emergency-Care-Provider-Program/","https://dli.mt.gov/_docs/rules/MAR-NOTICE-NO-2025-149.1pro-arm.pdf"],"status":"varies","summary":"Montana licenses EMR, EMT, AEMT, and Paramedic providers on a 2-year cycle (renewal due March 31), but the state sets no hour total — continued competency is proven by holding a current active or inactive NREMT certification, or by completing NREMT continued-competency training. An NREMT card alone does not convey Montana practice authority."},{"abbr":"NE","ceUrl":"https://dhhs.ne.gov/Pages/EHS-EMS-Licensing.aspx","certUrl":"https://dhhs.ne.gov/Pages/EHS-EMS-Licensing.aspx","emt":{"cycle":2,"hours":20},"medic":{"cycle":2,"hours":30},"name":"Nebraska","office":"Nebraska Department of Health and Human Services — Office of Emergency Health Systems, EMS Licensing","officeUrl":"https://dhhs.ne.gov/Pages/EHS-EMS-Licensing.aspx","sources":["https://dhhs.ne.gov/Pages/EHS-EMS-Licensing.aspx"],"status":"sourced","summary":"EMTs renew every 2 years with 20 hours of continuing competency; paramedics every 2 years with 30 hours. The hours must meet the national-component standards of the NCCP — or you can renew by being Nationally Registered at your level instead."},{"abbr":"NV","ceUrl":"https://www.dpbh.nv.gov/siteassets/regulatory/ems/dta/training/CEU_requiments_letter.pdf","certUrl":"https://www.dpbh.nv.gov/regulatory/emergency-medical-systems-ems/ems-licensing/","emt":{"cycle":2,"hours":24},"medic":{"cycle":2,"hours":40},"name":"Nevada","office":"Nevada Division of Public and Behavioral Health (DPBH), Emergency Medical Systems (EMS Program)","officeUrl":"https://www.dpbh.nv.gov/regulatory/emergency-medical-systems-ems/","sources":["https://www.dpbh.nv.gov/regulatory/emergency-medical-systems-ems/ems-licensing/","https://www.dpbh.nv.gov/siteassets/regulatory/ems/dta/training/CEU_requiments_letter.pdf","https://www.dpbh.nv.gov/regulatory/emergency-medical-systems-ems/ems-faqs/"],"status":"sourced","summary":"Nevada certification runs up to 2 years (expiry tied to your birth date). EMTs renew with 24 hours of CEUs and paramedics with 40, plus a current CPR card and skills verification; paramedic renewal additionally requires ACLS, PALS, and ITLS or PHTLS."},{"abbr":"NH","ceUrl":"https://www.fstems.dos.nh.gov/licensing/ems-provider-licensing","certUrl":"https://www.fstems.dos.nh.gov/licensing/ems-provider-licensing","emt":null,"medic":null,"name":"New Hampshire","office":"Bureau of Emergency Medical Services, Division of Fire Standards and Training & Emergency Medical Services, New Hampshire Department of Safety","officeUrl":"https://www.fstems.dos.nh.gov/","sources":["https://www.fstems.dos.nh.gov/licensing/ems-provider-licensing"],"status":"varies","summary":"New Hampshire licenses renew every 2 years, but there is no fixed state CE hour total — renewal requires keeping your NREMT certification current at your level, plus the state's Scope of Practice and Protocols programs, processed through RespondNH."},{"abbr":"NJ","ceUrl":"https://www.nj.gov/health/ems/documents/reg-enforcement/njac840ar.pdf","certUrl":"https://www.nj.gov/health/ems/education/","emt":{"cycle":3,"hours":48},"medic":{"cycle":2,"hours":48},"name":"New Jersey","office":"Office of Emergency Medical Services (OEMS), New Jersey Department of Health","officeUrl":"https://www.nj.gov/health/ems/","sources":["https://www.nj.gov/health/ems/documents/reg-enforcement/njac840ar.pdf","https://www.nj.gov/health/ems/documents/reg-enforcement/njac841ar.pdf"],"status":"sourced","summary":"New Jersey EMTs renew every 3 years with 48 hours of CE (24 core + 24 elective). Paramedics renew every 2 years with at least 48 hours of advanced-level CE, plus current CPR, ACLS, and PALS (or PEPP-Advanced) certifications."},{"abbr":"NM","ceUrl":"https://www.nmhealth.org/publication/view/guide/1894/","certUrl":"https://prod.nmhealth.org/about/erd/emsb/emsl/","emt":{"cycle":2,"hours":40},"medic":{"cycle":2,"hours":60},"name":"New Mexico","office":"New Mexico Emergency Medical Systems Bureau (EMS Bureau), New Mexico Department of Health","officeUrl":"https://www.nmhealth.org/about/erd/emsb/","sources":["https://www.nmhealth.org/publication/view/guide/1894/"],"status":"sourced","summary":"New Mexico licenses renew on a 2-year cycle (CE complete by March 31). EMT-Basics need 40 hours of CE and paramedics 60, with at least half of the hours synchronous/live. Maintaining NREMT certification is not required for New Mexico renewal."},{"abbr":"NY","ceUrl":"https://healthweb-back.health.ny.gov/professionals/ems/pdf/25-06.pdf","certUrl":"https://www.health.ny.gov/professionals/ems/certification/reciprocity.htm","emt":null,"medic":null,"name":"New York","office":"Bureau of Emergency Medical Services and Trauma Systems (BEMSATS), New York State Department of Health","officeUrl":"https://www.health.ny.gov/professionals/ems/","sources":["https://healthweb-back.health.ny.gov/professionals/ems/pdf/25-06.pdf","https://www.health.ny.gov/professionals/ems/policy/policy.htm"],"status":"varies","summary":"New York recertifies through the state's Continuing Medical Education (CME) Recertification Program instead of state exams — you complete the CME and skills requirements in the state's CME Administration Manual and file before your certification expires (applications are due at least 45 days ahead). The Bureau's published policy does not print a single statewide hour total."},{"abbr":"NC","ceUrl":"https://oems.nc.gov/wp-content/uploads/2023/12/Recertification_Refresher-Program-Requirements_122023.pdf","certUrl":"https://oems.nc.gov/education-faqs/","emt":{"cycle":4,"hours":80},"medic":{"cycle":4,"hours":120},"name":"North Carolina","office":"North Carolina Office of Emergency Medical Services (NCOEMS)","officeUrl":"https://oems.nc.gov/","sources":["https://oems.nc.gov/wp-content/uploads/2023/12/Recertification_Refresher-Program-Requirements_122023.pdf","10A NCAC 13P .0503 and .0504 (4-year credential period; renewal criteria)","https://oems.nc.gov/education-faqs/"],"status":"sourced","summary":"North Carolina credentials are valid for 4 years. Renewal on the state education pathway takes 80 hours of CE for EMTs and 120 for paramedics; renewal by presenting a valid NREMT credential is also accepted. Affiliated providers renew through their local EMS system's process."},{"abbr":"ND","ceUrl":"https://www.hhs.nd.gov/health/epr/ems-personnel-renewal-requirements","certUrl":"https://www.hhs.nd.gov/health/epr/ems-personnel-renewal-requirements","emt":null,"medic":null,"name":"North Dakota","office":"North Dakota Department of Health and Human Services — Division of Emergency Medical Systems","officeUrl":"https://www.hhs.nd.gov/health/epr/ems-personnel-renewal-requirements","sources":["https://www.hhs.nd.gov/health/epr/ems-personnel-renewal-requirements"],"status":"varies","summary":"North Dakota EMTs, AEMTs and paramedics renew on a 2-year cycle by following the NREMT recertification requirements — the state page points to the National Registry rather than printing its own hour total."},{"abbr":"OH","ceUrl":"https://codes.ohio.gov/ohio-administrative-code/rule-4765-15-03","certUrl":"https://codes.ohio.gov/ohio-administrative-code/chapter-4765-8","emt":{"cycle":3,"hours":40},"medic":{"cycle":3,"hours":75,"note":"75 hours is current — it replaced 86 hours on September 1, 2025. Older Ohio materials still showing 86 hours are out of date."},"name":"Ohio","office":"Ohio Division of Emergency Medical Services (Ohio Department of Public Safety)","officeUrl":"https://ems.ohio.gov/home","sources":["https://codes.ohio.gov/ohio-administrative-code/rule-4765-15-03","https://codes.ohio.gov/ohio-administrative-code/rule-4765-17-02","https://codes.ohio.gov/ohio-administrative-code/rule-4765-8-06"],"status":"sourced","summary":"Ohio EMTs renew every 3 years with 40 hours of CE; paramedics renew every 3 years with 75 hours. Certificates expire on your birthday in the third year, and renewal can also be met by a refresher course or current NREMT registration instead of the CE-hour route."},{"abbr":"OK","ceUrl":"https://oklahoma.gov/content/dam/ok/en/health/health2/aem-documents/protective-health/emergency-systems/ems-division/forms/Initial Renewal Individual Application.pdf","certUrl":"https://oklahoma.gov/content/dam/ok/en/health/health2/aem-documents/protective-health/emergency-systems/ems-division/forms/Initial Renewal Individual Application.pdf","emt":{"cycle":2,"hours":40},"medic":{"cycle":2,"hours":60},"name":"Oklahoma","office":"Oklahoma State Department of Health — Emergency Systems, EMS Division","officeUrl":"https://oklahoma.gov/health/services/licensing-inspections/emergency-systems/ems-division.html","sources":["https://oklahoma.gov/content/dam/ok/en/health/health2/aem-documents/protective-health/emergency-systems/ems-division/forms/Initial Renewal Individual Application.pdf"],"status":"sourced","summary":"Oklahoma runs two tracks. Personnel licensed after April 1, 2010 renew by keeping their NREMT certification current. On the state-license-only track, EMTs renew every 2 years with 40 hours of CE and paramedics with 60 hours, meeting or exceeding the NREMT NCCP guidelines."},{"abbr":"OR","ceUrl":"https://www.oregon.gov/oha/ph/providerpartnerresources/ems/pages/continuing-education.aspx","certUrl":"https://www.oregon.gov/oha/PH/PROVIDERPARTNERRESOURCES/EMS/Pages/EMS-Provider-Licensing.aspx","emt":{"cycle":2,"hours":24},"medic":{"cycle":2,"hours":48},"name":"Oregon","office":"Oregon Health Authority, Emergency Medical Services Program (Public Health Division)","officeUrl":"https://www.oregon.gov/oha/PH/PROVIDERPARTNERRESOURCES/EMS/Pages/EMS-Provider-Licensing.aspx","sources":["https://www.oregon.gov/oha/ph/providerpartnerresources/ems/pages/continuing-education.aspx","OAR 333-265-0110 (CE totals)"],"status":"sourced","summary":"Oregon EMT and paramedic licenses expire June 30 of every odd-numbered year (a 2-year cycle). EMTs complete 24 hours of CE and paramedics 48 hours per cycle — or hold a current NREMT certification instead."},{"abbr":"PA","ceUrl":"https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/028/chapter1023/s1023.31.html","certUrl":"https://www.pa.gov/agencies/health/healthcare-and-public-health-professionals/ems","emt":{"cycle":3,"hours":24},"medic":{"cycle":2,"hours":36},"name":"Pennsylvania","office":"Bureau of Emergency Medical Services, Pennsylvania Department of Health","officeUrl":"https://www.pa.gov/agencies/health/healthcare-and-public-health-professionals/ems","sources":["https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/028/chapter1023/s1023.31.html"],"status":"sourced","summary":"Pennsylvania counts continuing education in state credits, not NREMT hours. EMTs renew every 3 years with 24 credits (at least 18 in clinical patient care); paramedics renew every 2 years with 36 credits (at least 27 in clinical patient care). A CPR course is also required."},{"abbr":"RI","ceUrl":"https://rules.sos.ri.gov/regulations/Part/216-20-10-2","certUrl":"https://rules.sos.ri.gov/regulations/Part/216-20-10-2","emt":null,"medic":null,"name":"Rhode Island","office":"Center for Emergency Medical Services (CEMS), Rhode Island Department of Health (RIDOH)","officeUrl":"https://health.ri.gov/","sources":["https://rules.sos.ri.gov/regulations/Part/216-20-10-2"],"status":"varies","summary":"Rhode Island renewal runs on keeping your NREMT certification current at your level — the state regulation (216-RICR-20-10-2) sets no fixed CE hour total of its own. EMTs licensed before January 1, 2012 may instead complete the Rhode Island Continued Competency Program (RI-CCP)."},{"abbr":"SC","ceUrl":"http://dph.sc.gov/sites/scdph/files/2025-06/SC_CEP_Program_Manual_202412.pdf","certUrl":"https://dph.sc.gov/professionals/healthcare-quality/ems-and-trauma/emt-certification-links","emt":null,"medic":null,"name":"South Carolina","office":"South Carolina Department of Public Health (DPH), EMS and Trauma Section","officeUrl":"https://dph.sc.gov","sources":["https://dph.sc.gov/sites/scdph/files/Library/Regulations/R.60-7.pdf","http://dph.sc.gov/sites/scdph/files/2025-06/SC_CEP_Program_Manual_202412.pdf","https://dph.sc.gov/professionals/healthcare-quality/ems-and-trauma/emt-certification-links"],"status":"varies","summary":"South Carolina certificates are valid for up to 4 years. Renewal requires documentation of a current NREMT credential, and SC continuing education runs through Department-approved agency Continuing Education Programs built on the NREMT NCCP model — SC does not publish its own EMT/paramedic CE hour total. Paramedics must also hold a current ACLS credential at renewal."},{"abbr":"SD","ceUrl":"https://sdbmoe.gov/professions-emergency-medical-services/","certUrl":"https://sdbmoe.gov/professions-emergency-medical-services/","emt":{"cycle":2,"hours":20},"medic":{"cycle":2,"hours":60},"name":"South Dakota","office":"South Dakota Board of Medical and Osteopathic Examiners — EMS Licensure","officeUrl":"https://sdbmoe.gov/professions-emergency-medical-services/","sources":["https://sdbmoe.gov/professions-emergency-medical-services/","ARSD 20:61:03:01"],"status":"sourced","summary":"EMTs renew every 2 years with 20 hours of CE in basic life support studies; paramedics with 60 hours in advanced life support studies — or either can renew by keeping a current NREMT certification instead of the hours."},{"abbr":"TN","ceUrl":"https://www.tn.gov/content/dam/tn/health/events/BOARD-APPROVED-CE-HRS-EFF-7.1.16.pdf","certUrl":"https://www.tn.gov/health/ems","emt":{"cycle":2,"hours":20},"medic":{"cycle":2,"hours":32},"name":"Tennessee","office":"Tennessee Department of Health, Office of Emergency Medical Services","officeUrl":"https://www.tn.gov/health/ems","sources":["https://www.tn.gov/content/dam/tn/health/events/BOARD-APPROVED-CE-HRS-EFF-7.1.16.pdf","https://preprod.tn.gov/content/dam/tn/health/events/718%20Renewal%20BckPg%20MAR2020.pdf"],"status":"sourced","summary":"Tennessee EMS licenses renew on a standard 24-month cycle with 20 hours of board-approved CE for EMTs and 32 for paramedics, under Tennessee's own category-hour schedule. At least half of the CE must be obtained in a classroom setting (CAPCE F5 courses count), and expiration falls on the last day of your birth month."},{"abbr":"TX","ceUrl":"https://www.dshs.texas.gov/dshs-ems-trauma-systems/ems-personnel-certification-licensure/continuing-education-ems-trauma/ce-hour-content-area","certUrl":"https://www.dshs.texas.gov/dshs-ems-trauma-systems/ems-personnel-certification-licensure/renewals-ems-responder-certification","emt":{"cycle":4,"hours":72},"medic":{"cycle":4,"hours":144},"name":"Texas","office":"Texas Department of State Health Services — EMS and Trauma Systems","officeUrl":"https://www.dshs.texas.gov/dshs-ems-trauma-systems/ems-personnel-certification-licensure/renewals-ems-responder-certification","sources":["https://www.dshs.texas.gov/dshs-ems-trauma-systems/ems-personnel-certification-licensure/continuing-education-ems-trauma/ce-hour-content-area","https://www.dshs.texas.gov/dshs-ems-trauma-systems/ems-personnel-certification-licensure/renewals-ems-responder-certification"],"status":"sourced","summary":"Texas certification runs 4 years and offers several renewal methods. The continuing-education option takes 72 hours for EMTs and 144 hours for paramedics; other options include the National Registry route, examination, and a formal recertification course. Every renewal also requires a DSHS-approved EMS jurisprudence exam."},{"abbr":"UT","ceUrl":"https://ems.utah.gov/ems-personnel-licensure/","certUrl":"https://ems.utah.gov/ems-personnel-licensure/","emt":null,"medic":null,"name":"Utah","office":"Utah Bureau of Emergency Medical Services (BEMS), Utah Department of Public Safety","officeUrl":"https://ems.utah.gov/","sources":["https://ems.utah.gov/ems-personnel-licensure/","Utah Admin. Rule R911-5-204 (individual license period)"],"status":"varies","summary":"Utah personnel licenses run 2 years, and renewal requires completing BOTH an NREMT recertification application AND a Utah State re-licensing application — Utah publishes no state-specific CE hour total of its own; the CE itself is completed and verified through NREMT."},{"abbr":"VT","ceUrl":"https://healthvermont.gov/sites/default/files/document/pre-vt-ems-student-manual.pdf","certUrl":"https://www.healthvermont.gov/emergency/emergency-medical-services","emt":null,"medic":null,"name":"Vermont","office":"Office of Emergency Medical Services (Vermont EMS Office), Vermont Department of Health","officeUrl":"https://www.healthvermont.gov/emergency/emergency-medical-services","sources":["https://healthvermont.gov/sites/default/files/document/pre-vt-ems-student-manual.pdf","https://www.healthvermont.gov/emergency/emergency-medical-services"],"status":"varies","summary":"Vermont licenses renew on a 2-year cycle through the LIGHTS system, and renewal requires a current NREMT certification and affiliation with a licensed Vermont EMS agency — Vermont does not publish its own separate CE hour total."},{"abbr":"VA","ceUrl":"https://www.vdh.virginia.gov/content/uploads/sites/23/2020/09/TR-57-Virginia-Recertification-Requirements.pdf","certUrl":"https://www.vdh.virginia.gov/emergency-medical-services/education-certification/provider-resources/recertifying-your-virginia-ems-credential/virginia-recertification/","emt":{"cycle":4,"hours":40},"medic":{"cycle":3,"hours":60},"name":"Virginia","office":"Virginia Office of Emergency Medical Services (Virginia Department of Health)","officeUrl":"https://www.vdh.virginia.gov/emergency-medical-services/","sources":["https://www.vdh.virginia.gov/content/uploads/sites/23/2020/09/TR-57-Virginia-Recertification-Requirements.pdf","http://www.vdh.virginia.gov/content/uploads/sites/23/2016/05/NewCEHours7-1-16.pdf","https://www.vdh.virginia.gov/emergency-medical-services/education-certification/provider-resources/recertifying-your-virginia-ems-credential/virginia-recertification/"],"status":"sourced","summary":"Virginia runs split cycles: EMTs renew every 4 years with 40 hours of CE; paramedics renew every 3 years with 60 hours. Keeping NREMT certification is optional in Virginia — Virginia certification is what is required to practice."},{"abbr":"WA","ceUrl":"https://app.leg.wa.gov/wAC/default.aspx?cite=246-976-161","certUrl":"https://doh.wa.gov/public-health-provider-resources/emergency-medical-services-ems-and-trauma-care-system/ems-education-and-training/education-requirements-provider-recertification","emt":null,"medic":null,"name":"Washington","office":"Washington State Department of Health, EMS and Trauma Care System (Office of Community Health Systems)","officeUrl":"https://doh.wa.gov/public-health-provider-resources/emergency-medical-services-ems-and-trauma-care-system","sources":["https://doh.wa.gov/public-health-provider-resources/emergency-medical-services-ems-and-trauma-care-system/ems-education-and-training/education-requirements-provider-recertification","https://app.leg.wa.gov/wAC/default.aspx?cite=246-976-161"],"status":"varies","summary":"Washington providers recertify every 3 years by one of two methods — a CME method (with written and practical exams) or an OTEP (ongoing training & evaluation) method. Fixed hour totals exist only when a competency-based method is not used: 30 hours for EMTs and 150 hours for paramedics per certification period (WAC 246-976-161). There is no single unconditional Washington total."},{"abbr":"WV","ceUrl":"http://dhhr.wv.gov/oems/resources/Documents/Provider%20Licensure/Paramedic%20Relicensure%20Policy%202025.pdf","certUrl":"http://dhhr.wv.gov/oems/resources/Documents/Provider%20Licensure/Paramedic%20Relicensure%20Policy%202025.pdf","emt":{"cycle":2,"hours":40},"medic":{"cycle":2,"hours":60},"name":"West Virginia","office":"West Virginia Office of Emergency Medical Services (WVOEMS)","officeUrl":"https://dhhr.wv.gov/oems","sources":["http://dhhr.wv.gov/oems/resources/Documents/Provider%20Licensure/Paramedic%20Relicensure%20Policy%202025.pdf","https://nebula.wsimg.com/3c15c3bbb7192b8648343a554a198fee?AccessKeyId=E9DE303BF627355D2457&disposition=0&alloworigin=1"],"status":"sourced","summary":"West Virginia EMTs and paramedics both renew every 2 years (expiring March 31) and must maintain continuous NREMT certification — 40 hours of CE for EMTs and 60 for paramedics under NREMT recertification, plus WVOEMS state requirements including an annual Protocol Update Course. Letting your NREMT certification lapse suspends the West Virginia credential."},{"abbr":"WI","ceUrl":"https://www.dhs.wisconsin.gov/ems/licensing/renewal.htm","certUrl":"https://www.dhs.wisconsin.gov/ems/licensing/renewal.htm","emt":{"cycle":3,"hours":40},"medic":{"cycle":3,"hours":60},"name":"Wisconsin","office":"Wisconsin Department of Health Services (DHS), EMS Section","officeUrl":"https://www.dhs.wisconsin.gov/ems","sources":["https://www.dhs.wisconsin.gov/ems/licensing/renewal.htm","Wis. Admin. Code ch. DHS 110.07(1)(c)"],"status":"sourced","summary":"Wisconsin renews on a fixed 3-year triennium (July 1 – June 30). EMTs complete a 40-hour refresher or 40 hours of CE; paramedics a 60-hour refresher or 60 hours of CE — or hold current NREMT certification instead. Healthcare-professional-level CPR is required, and paramedics also need ACLS."},{"abbr":"WY","ceUrl":"https://health.wyo.gov/publichealth/ems/ems-program-2/ems-provider-and-service-licensure/renewal/","certUrl":"https://health.wyo.gov/publichealth/ems/ems-program-2/ems-provider-and-service-licensure/licensing/","emt":{"cycle":2,"hours":42},"medic":{"cycle":2,"hours":60},"name":"Wyoming","office":"Wyoming Office of Emergency Medical Services (OEMS), Wyoming Department of Health","officeUrl":"https://health.wyo.gov/publichealth/ems/","sources":["https://health.wyo.gov/publichealth/ems/ems-program-2/ems-provider-and-service-licensure/renewal/"],"status":"sourced","summary":"Wyoming EMS licenses are valid 2 years and expire December 31. EMTs renew with 42 hours of continuing education in set categories; paramedics renew with 60 hours. BLS CPR is required at all levels and ACLS for paramedics, and virtual/distance CME is capped at half of the total hours."}];
+var NREMT_INFO = { name: "National Registry of Emergency Medical Technicians (NREMT)",
+  url: "https://www.nremt.org", cycleYears: 2,
+  emt: { hours: 40, national: 20, local: 10, individual: 10 },
+  medic: { hours: 60, national: 30, local: 15, individual: 15 },
+  source: "NREMT National Continued Competency Program (NCCP), nremt.org/Document/nccp, checked 2026-11-18" };
+function stateByAbbr(a){ return STATES.filter(function(s){ return s.abbr === a; })[0] || null; }
+function selState(){ return (state.profile && state.profile.state) || "FL"; }
+function stateName(a){ var s = stateByAbbr(a); return s ? s.name : a; }
+function ceStateLine(sd){
+  if(sd.status === "sourced" && sd.emt && sd.medic && sd.emt.hours != null && sd.medic.hours != null){
+    return "<b>" + esc(sd.name) + " renewal reference:</b> EMT " + sd.emt.hours + " hrs / " + sd.emt.cycle +
+      "-yr cycle · Paramedic " + sd.medic.hours + " hrs / " + sd.medic.cycle + "-yr cycle (" +
+      esc(sd.office) + "). Reference only — the hours you log here are tracked against the editable rules in Settings.";
+  }
+  return "<b>" + esc(sd.name) + ":</b> " + esc(sd.summary) +
+    " Reference only — the State Reference page has the official links.";
+}
+
+/* ================= v1.3 — promo codes (PROMO-STANDARD) =================
+   Only salted SHA-256 hashes ship in the app. A promo grant is its own
+   entitlement flag (state.tier.promo), independent of Play purchases:
+   purchase restore never removes it, and it rides the backup payload. */
+var PROMO_SALT = "responderwallet-promo-v1";
+var PROMO_HASHES = ["9ca5bf0beac85e7853424d99e8bbdb35b03179a671b3181a19a0887d50ae789f",
+                    "fb076760e45f1eb7b6ae6ccb72976ce4c24d077e8df25fe0c299a9b7be2a2e99"];
+var PROMO_GKEY = "rw_promo_guard";
+function promoGuard(){ try{ return JSON.parse(localStorage.getItem(PROMO_GKEY) || "null") || { fails:0, lockUntil:0 }; }catch(e){ return { fails:0, lockUntil:0 }; } }
+function promoGuardSave(g){ try{ localStorage.setItem(PROMO_GKEY, JSON.stringify(g)); }catch(e){} }
+function sha256hex(s){
+  return crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)).then(function(b){
+    return Array.prototype.map.call(new Uint8Array(b), function(x){ return ("0" + x.toString(16)).slice(-2); }).join("");
+  });
+}
+function promoStatusLine(){
+  var t = state.tier || {};
+  if(t.legacy) return "Full access — grandfathered (this device held records before the Pro tier existed).";
+  var parts = [];
+  if(t.proOwned) parts.push("Pro — App Store purchase");
+  if(t.promo) parts.push("Pro — promo code");
+  return parts.length ? parts.join(" · ") + "." : "Free tier — Pro is a one-time $0.99 unlock, or apply a promo code below.";
+}
+
+var CANCERS_112_1816 = ["Bladder","Brain","Breast","Cervical","Colon","Esophageal","Invasive skin",
+  "Kidney","Large intestinal","Lung","Malignant melanoma","Mesothelioma","Multiple myeloma",
+  "Non-Hodgkin's lymphoma","Oral cavity and pharynx","Ovarian","Prostate","Rectal","Stomach",
+  "Testicular","Thyroid"];
+
+function defaultState(){
+  return { version:1, onboarded:false,
+           profile:{ profession:"Paramedic", certExpiry:"" },
+           rules: JSON.parse(JSON.stringify(DEFAULT_RULES)),
+           ceEntries:[], certs:[], exposures:[] };
+}
+var state = load();
+function load(){
+  try{ var raw = localStorage.getItem(LS_KEY); if(raw){ var s = JSON.parse(raw); if(s && s.version===1) return s; } }catch(e){}
+  return defaultState();
+}
+function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); return true; }catch(e){ return false; } }
+
+/* ================= v1.1 — Pro tier, grandfathering, profiles =================
+   Tier map (decided 2026-11-16): FREE = credential/cert tracking + expiry
+   alerts (first FREE_CERT_LIMIT credentials). PRO (one-time pro_unlock) =
+   CE hours log + rollups + requirement templates, document attachments,
+   unlimited credentials, multiple profiles, printable compliance report.
+   The Exposure Log (log + CSV + print report) stays free for everyone —
+   it is a safety record and is never paywalled.
+   GRANDFATHERING: v1.0 shipped with everything unlocked. Any install whose
+   stored state predates the tier record AND carries user data is legacy:
+   full access permanently, persisted in state.tier.legacy. Restoring a
+   pre-v1.1 backup (no tier record, has data) grandfathers the same way;
+   restoring a v1.1 backup keeps whatever its own tier record says.
+   The storage schema stays version 1 — v1.1 only adds fields, so v1.0
+   backups remain valid and v1.0 could still read a v1.1 backup's records. */
+var FREE_CERT_LIMIT = 5;
+function hasUserData(s){
+  return !!(s && (s.onboarded || (s.certs && s.certs.length) ||
+                  (s.ceEntries && s.ceEntries.length) || (s.exposures && s.exposures.length)));
+}
+function ensureTier(s){
+  if(!s.tier || typeof s.tier !== "object"){
+    s.tier = { legacy: hasUserData(s), proOwned: false };
+    return true;
+  }
+  var dirty = false;
+  if(typeof s.tier.legacy !== "boolean"){ s.tier.legacy = !!s.tier.legacy; dirty = true; }
+  if(typeof s.tier.proOwned !== "boolean"){ s.tier.proOwned = false; dirty = true; }
+  if(typeof s.tier.promo !== "boolean"){ s.tier.promo = false; dirty = true; }
+  return dirty;
+}
+function snapshotActive(s){
+  return JSON.parse(JSON.stringify({
+    profile: s.profile, onboarded: !!s.onboarded,
+    certs: s.certs || [], ceEntries: s.ceEntries || [], exposures: s.exposures || []
+  }));
+}
+function ensureProfiles(s){
+  var dirty = false;
+  if(!Array.isArray(s.profileSets) || !s.profileSets.length){
+    s.profileSets = [{ id: uid(), label: (s.profile && s.profile.profession) || "Profile",
+                       snap: snapshotActive(s) }];
+    s.activeProfileId = s.profileSets[0].id;
+    dirty = true;
+  }
+  if(!s.activeProfileId || !s.profileSets.some(function(p){ return p.id === s.activeProfileId; })){
+    s.activeProfileId = s.profileSets[0].id; dirty = true;
+  }
+  return dirty;
+}
+function activeSet(s){
+  return s.profileSets.filter(function(p){ return p.id === s.activeProfileId; })[0] || s.profileSets[0];
+}
+function stashActive(){
+  var set = activeSet(state); if(set) set.snap = snapshotActive(state);
+}
+function ensureV11(s){
+  var dirty = ensureTier(s);
+  dirty = ensureProfiles(s) || dirty;
+  if(!Array.isArray(s.ruleTemplates)){ s.ruleTemplates = []; dirty = true; }
+  return dirty;
+}
+/* v1.2 — additive preferences only (start-screen choice). Same discipline
+   as v1.1: the schema stays version 1, older backups remain valid, and a
+   v1.2 field can never gate anything a v1.0/v1.1 user already had. */
+function ensureV12(s){
+  var dirty = false;
+  if(!s.prefs || typeof s.prefs !== "object"){ s.prefs = { startScreen: "auto" }; dirty = true; }
+  if(["auto","landing","home"].indexOf(s.prefs.startScreen) < 0){ s.prefs.startScreen = "auto"; dirty = true; }
+  return dirty;
+}
+/* v1.3 — additive only: per-profile state selection. Existing users and
+   fresh installs default to Florida (the v1.0–v1.2 user base); the field
+   lives on the profile, so profile snapshots carry it per profile. */
+function ensureV13(s){
+  var dirty = false;
+  if(!s.profile || typeof s.profile !== "object"){ s.profile = { profession:"Paramedic", certExpiry:"" }; dirty = true; }
+  if(!s.profile.state || !stateByAbbr(s.profile.state)){ s.profile.state = "FL"; dirty = true; }
+  return dirty;
+}
+function ensureAll(s){ var d = ensureV11(s); d = ensureV12(s) || d; d = ensureV13(s) || d; return d; }
+if(ensureAll(state)) save();
+
+/* Billing state is pushed by the native BillingBridge (Play Billing 8.3.0)
+   via window.__onBilling; entitlement is cached into state.tier.proOwned
+   only on a definitive owned=true push, and re-checked on every launch. */
+window.__billing = { status:"unknown", owned:false, price:null };
+function isPro(){
+  var t = state.tier || {};
+  return !!(t.legacy || t.proOwned || t.promo || (window.__billing && window.__billing.owned));
+}
+function toastMsg(msg){
+  if(window.MergifyMotion && MergifyMotion.toast) MergifyMotion.toast(msg);
+}
+function proGate(){
+  switchView("pro");
+  toastMsg("That feature is part of Responder Wallet Pro");
+}
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function parseDate(v){ if(!v) return null; var p=v.split("-"); return new Date(+p[0],+p[1]-1,+p[2]); }
+function todayStart(){ var d=new Date(); return new Date(d.getFullYear(),d.getMonth(),d.getDate()); }
+function daysUntil(dateStr){ var t=parseDate(dateStr); if(!t) return null; return Math.round((t - todayStart())/86400000); }
+function fmtDate(v){ var d=parseDate(v); if(!d) return "—"; return d.toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"}); }
+function num(v){ var n=parseFloat(v); return isNaN(n)?0:n; }
+
+/* ---------- CE math (rules read from config data) ---------- */
+function rulesFor(prof){ return (state.rules && state.rules[prof]) || DEFAULT_RULES[prof]; }
+function computeCE(){
+  var r = rulesFor(state.profile.profession);
+  var total=0, peds=0;
+  state.ceEntries.forEach(function(e){ total += num(e.hours); peds += num(e.pedsHours); });
+  var cardName = r.requiredCard;
+  var cardCert = null;
+  state.certs.forEach(function(c){ if(c.name && c.name.toUpperCase().indexOf(cardName)===0) cardCert = c; });
+  var cardCurrent = !!cardCert && daysUntil(cardCert.expiry) >= 0;
+  var deficitTotal = Math.max(0, r.totalHours - total);
+  var deficitPeds  = Math.max(0, r.pedsHours - peds);
+  return { rules:r, total:total, peds:peds, deficitTotal:deficitTotal, deficitPeds:deficitPeds,
+           cardName:cardName, cardCert:cardCert, cardCurrent:cardCurrent,
+           daysToExpiry: daysUntil(state.profile.certExpiry),
+           compliant: deficitTotal<=0 && deficitPeds<=0 && cardCurrent };
+}
+
+/* ---------- Cert alert badges: 90 / 60 / 30 / 14-day thresholds ---------- */
+function alertBadge(cert){
+  var d = daysUntil(cert.expiry);
+  if(d===null) return {cls:"d90", label:"No expiry date", days:null};
+  if(d < 0)   return {cls:"over", label:"EXPIRED " + Math.abs(d) + "d ago", days:d};
+  if(d <= 14) return {cls:"d14", label:"⚠ " + d + " days left", days:d};
+  if(d <= 30) return {cls:"d30", label:d + " days left", days:d};
+  if(d <= 60) return {cls:"d60", label:d + " days left", days:d};
+  if(d <= 90) return {cls:"d90", label:d + " days left", days:d};
+  return {cls:"ok", label:d + " days left", days:d};
+}
+
+/* ---------- Exposure CSV ---------- */
+function csvCell(v){ v=String(v==null?"":v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v; }
+function buildExposureCSV(){
+  var rows = [["Date","Incident Type","Exposures","Notes"]];
+  state.exposures.slice().sort(function(a,b){return a.date<b.date?-1:1;})
+    .forEach(function(e){ rows.push([e.date, e.type, (e.exposures||[]).join("; "), e.notes||""]); });
+  return rows.map(function(r){ return r.map(csvCell).join(","); }).join("\n");
+}
+
+/* ---------- Backup JSON ---------- */
+function buildBackupJSON(){ return JSON.stringify(state, null, 2); }
+function applyImport(text){
+  var s = JSON.parse(text);
+  if(!s || s.version!==1 || !Array.isArray(s.ceEntries) || !Array.isArray(s.certs) || !Array.isArray(s.exposures) || !s.profile)
+    throw new Error("Not a Responder Wallet backup file.");
+  var keepPromo = !!(state.tier && state.tier.promo);
+  state = s;
+  /* Grandfathering on restore: a pre-v1.1 backup has no tier record, so
+     ensureTier marks it legacy when it carries user data; a v1.1 backup
+     keeps its own tier record exactly as exported. */
+  ensureAll(state);
+  /* A promo grant is never stripped by restoring an older backup. */
+  if(keepPromo && state.tier && !state.tier.promo){ state.tier.promo = true; }
+  stashActive();
+  save(); render();
+}
+
+function download(filename, text, type){
+  try{
+    var blob = new Blob([text], {type:type||"text/plain"});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a"); a.href=url; a.download=filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 500);
+  }catch(e){}
+}
+
+/* ---------- Rendering ---------- */
+var editingCE=null, editingCert=null;
+/* ---------- v1.3 — back navigation (BACK-NAV-STANDARD) ----------
+   A single history of the screens the user actually walked. switchView
+   pushes; navBack pops; system Back (native) delegates to __rwBack.
+   Sub-screens carry a visible back control labelled with its target;
+   top-level tabs show none (nothing to go back to from the tab bar). */
+var VIEW_LABELS = { dashboard:"Home", ce:"CE Tracker", certs:"Cert Wallet", exposure:"Exposure Log",
+                    backup:"Backup", info:"Info / Settings", pro:"Responder Wallet Pro",
+                    reference:"AHA Reference", stateref:"State Reference" };
+var navStack = [], currentView = null;
+/* v1.3.1 — obReturnProfileId: when a profile is added (np-add) the new
+   profile's onboarding must offer a way OUT (cancel back to the profile
+   the user came from); without it the onboarding form was a trap. */
+var obReturnProfileId = null;
+function showView(name, restoreY){
+  ["dashboard","ce","certs","exposure","backup","info","pro","reference","stateref"].forEach(function(v){
+    $("view-"+v).classList.toggle("hidden", v!==name);
+  });
+  document.querySelectorAll("#tabs button").forEach(function(b){
+    b.classList.toggle("active", b.getAttribute("data-view")===name);
+  });
+  currentView = name;
+  if(name === "stateref" && typeof renderStateRef === "function") renderStateRef();
+  updateBackbars();
+  /* v1.3.1: Back restores the scroll position the user left the screen at
+     (BACK-NAV-STANDARD §2 — state intact); forward navigation starts at top. */
+  window.scrollTo(0, (typeof restoreY === "number" && restoreY > 0) ? restoreY : 0);
+}
+function switchView(name){
+  /* v1.3.1 ROOT FIX (Jim's 2026-11-19 defect): at a cold boot straight to
+     the wallet home, no code path had called showView, so currentView was
+     null and the FIRST drill-in pushed nothing — the sub-screen's back
+     control stayed hidden and system Back exited the app. The dashboard
+     is the HTML-default visible view, so a null currentView IS the
+     dashboard: fall back to it when recording where we came from. */
+  var from = currentView || "dashboard";
+  if(from !== name){
+    navStack.push({ v: from, y: window.scrollY || 0 });
+    if(navStack.length > 50) navStack.shift();
+  }
+  showView(name);
+}
+function updateBackbars(){
+  var label = navStack.length ? (VIEW_LABELS[navStack[navStack.length-1].v] || "Back") : "Back";
+  document.querySelectorAll("[data-backlabel]").forEach(function(el){ el.textContent = label; });
+  document.querySelectorAll("[data-backbtn]").forEach(function(el){
+    el.classList.toggle("hidden", !navStack.length);
+  });
+}
+function navBack(){
+  if(!navStack.length) return false;
+  var e = navStack.pop();
+  showView(e.v, e.y);
+  return true;
+}
+function render(){
+  var onboarded = !!state.onboarded;
+  $("view-onboarding").classList.toggle("hidden", onboarded);
+  $("main").classList.toggle("hidden", !onboarded);
+  if(!onboarded){
+    /* QC fix (2026-11-16): pre-fill the onboarding form from the profile
+       being set up. A profile added with profession EMT was presented a
+       Paramedic-default form, and ob-save silently overwrote the stored
+       profession with the form default — the add-profile profession
+       picker had no effect. Syncing here covers first run, wipe, profile
+       switch and restore; no render fires from form edits while
+       onboarding is visible, so an in-progress selection is never stomped. */
+    /* v1.3.1: the cancel-out of a newly added profile's setup is offered
+       only when there is a previous profile to return to. */
+    var ocb = $("ob-cancel"); if(ocb) ocb.classList.toggle("hidden", !obReturnProfileId);
+    var obProf = (state.profile && state.profile.profession) || "Paramedic";
+    $("ob-profession").value = obProf;
+    $("ob-card-label").textContent = (obProf==="EMT" ? "CPR" : "ACLS") +
+      " card expiration date (optional — appears in your Cert Wallet)";
+    $("ob-expiry").value = (state.profile && state.profile.certExpiry) || "";
+    return;
+  }
+  renderDashboard(); renderCE(); renderCerts(); renderExposure(); renderSettings(); renderPro();
+}
+function renderDashboard(){
+  var c = computeCE();
+  $("dash-title").textContent = state.profile.profession + " compliance — " + stateName(selState());
+  $("dash-days").textContent = (c.daysToExpiry===null ? "—" : c.daysToExpiry);
+  var cycleStart = parseDate(state.profile.certExpiry);
+  if(cycleStart){ cycleStart.setFullYear(cycleStart.getFullYear() - c.rules.cycleYears); }
+  $("dash-cycle").textContent = "Cycle: " + (cycleStart ? fmtDate(cycleStart.toISOString().slice(0,10)) : "—") +
+    " → " + fmtDate(state.profile.certExpiry) + " (" + c.rules.cycleYears + "-year cycle ending on your expiration date)";
+  $("dash-total-text").textContent = c.total + " / " + c.rules.totalHours;
+  $("dash-peds-text").textContent = c.peds + " / " + c.rules.pedsHours;
+  var tb=$("dash-total-bar"), pb=$("dash-peds-bar");
+  tb.firstElementChild.style.transform = "scaleX(" + (Math.min(100, c.rules.totalHours? (c.total/c.rules.totalHours*100):0)/100) + ")";
+  pb.firstElementChild.style.transform = "scaleX(" + (Math.min(100, c.rules.pedsHours? (c.peds/c.rules.pedsHours*100):0)/100) + ")";
+  tb.classList.toggle("short", c.deficitTotal>0); pb.classList.toggle("short", c.deficitPeds>0);
+  var parts=[];
+  if(c.deficitTotal>0) parts.push('<span class="deficit">' + c.deficitTotal + ' hours still needed</span>');
+  if(c.deficitPeds>0) parts.push('<span class="deficit">' + c.deficitPeds + ' pediatric hours still needed</span>');
+  $("dash-deficit").innerHTML = parts.length ? "Still missing: " + parts.join(" · ") : '<span class="good">CE hours complete ✓</span>';
+  $("dash-card").innerHTML = c.cardCert
+    ? (c.cardCurrent ? '<span class="good">' + esc(c.cardName) + ' current ✓</span> (expires ' + fmtDate(c.cardCert.expiry) + ')'
+                     : '<span class="deficit">' + esc(c.cardName) + ' EXPIRED</span> (' + fmtDate(c.cardCert.expiry) + ') — renewal requirement not met')
+    : '<span class="deficit">No ' + esc(c.cardName) + ' card in your wallet</span> — add it under Cert Wallet; your rules require a current ' + esc(c.cardName) + ' card.';
+  $("dash-status").innerHTML = c.compliant
+    ? '<span class="good" style="font-size:17px">✅ COMPLIANT on what you\'ve logged</span><br><span class="muted">Personal tracker only — verify your official record with CE Broker.</span>'
+    : '<span class="deficit" style="font-size:17px">⚠ NOT YET COMPLIANT</span> <span class="muted">based on what you\'ve logged here.</span>';
+  var alerts = state.certs.map(function(ct){ var b=alertBadge(ct); return {name:ct.name, expiry:ct.expiry, b:b}; })
+    .filter(function(a){ return a.b.days!==null && a.b.days<=90; })
+    .sort(function(a,b){ return a.b.days-b.b.days; });
+  $("dash-alerts").innerHTML = alerts.length
+    ? alerts.map(function(a){ return '<div class="item"><span class="t">' + esc(a.name) + '</span> — expires ' + fmtDate(a.expiry) + ' <span class="badge ' + a.b.cls + '">' + esc(a.b.label) + '</span></div>'; }).join("")
+    : '<p class="empty">No certificates expire in the next 90 days.</p>';
+  var dsl = $("dash-state-line");
+  if(dsl){ var dsd = stateByAbbr(selState()); dsl.textContent = dsd ? (dsd.name + " — " + dsd.summary) : ""; }
+  var pro = isPro();
+  $("dash-ce-body").classList.toggle("hidden", !pro);
+  $("dash-ce-locked").classList.toggle("hidden", pro);
+}
+function renderCE(){
+  var pro = isPro();
+  $("ce-body").classList.toggle("hidden", !pro);
+  $("ce-gate").classList.toggle("hidden", pro);
+  var csl = $("ce-state-line");
+  if(csl){ var csd = stateByAbbr(selState()); csl.innerHTML = csd ? ceStateLine(csd) : ""; }
+  var c = computeCE();
+  $("ce-summary").textContent = "Logged: " + c.total + " of " + c.rules.totalHours + " hours · Pediatric: " + c.peds +
+    " of " + c.rules.pedsHours + " · " + state.ceEntries.length + " entries";
+  $("ce-list").innerHTML = state.ceEntries.length
+    ? state.ceEntries.slice().sort(function(a,b){return a.date<b.date?1:-1;}).map(function(e){
+        return '<div class="item"><div class="t">' + esc(e.title) + '</div>' +
+          '<div class="muted">' + fmtDate(e.date) + ' · ' + esc(e.provider||"") + ' · ' + num(e.hours) + ' hrs' +
+          (num(e.pedsHours)>0 ? ' · incl. ' + num(e.pedsHours) + ' pediatric' : '') +
+          (e.cardFlag ? ' · CPR/ACLS course' : '') + '</div>' +
+          '<div class="actions"><button class="small-btn" data-edit-ce="' + e.id + '">Edit</button>' +
+          (e.attachment ? '<button class="small-btn" data-att-view="ce" data-att-id="' + e.id + '">📎 Attachment</button>' : '') +
+          '<button class="small-btn danger" data-del-ce="' + e.id + '">Delete</button></div></div>';
+      }).join("")
+    : '<p class="empty">No CE entries yet. Add your first course above — this wallet starts empty, with only what you enter.</p>';
+}
+function renderCerts(){
+  $("cert-count").textContent = isPro()
+    ? state.certs.length + (state.certs.length===1 ? " credential" : " credentials")
+    : state.certs.length + " of " + FREE_CERT_LIMIT + " free credentials — Pro removes the limit";
+  $("cert-list").innerHTML = state.certs.length
+    ? state.certs.slice().sort(function(a,b){return a.expiry<b.expiry?-1:1;}).map(function(ct){
+        var b=alertBadge(ct);
+        return '<div class="item"><div class="t">' + esc(ct.name) + ' <span class="badge ' + b.cls + '">' + esc(b.label) + '</span></div>' +
+          '<div class="muted">' + esc(ct.issuer||"") + (ct.number ? ' · #' + esc(ct.number) : '') + (ct.jurisdiction ? ' · ' + esc(ct.jurisdiction === "NAT" ? "National" : ct.jurisdiction) : '') + ' · Expires ' + fmtDate(ct.expiry) + '</div>' +
+          '<div class="actions"><button class="small-btn" data-edit-cert="' + ct.id + '">Edit</button>' +
+          (ct.attachment ? '<button class="small-btn" data-att-view="cert" data-att-id="' + ct.id + '">📎 Attachment</button>' : '') +
+          '<button class="small-btn danger" data-del-cert="' + ct.id + '">Delete</button></div></div>';
+      }).join("")
+    : '<p class="empty">No certificates yet.</p>';
+}
+function renderExposure(){
+  $("ex-summary").textContent = state.exposures.length + " lifetime entries — this record is yours; export it regularly.";
+  $("ex-list").innerHTML = state.exposures.length
+    ? state.exposures.slice().sort(function(a,b){return a.date<b.date?1:-1;}).map(function(e){
+        return '<div class="item"><div class="t">' + esc(e.type) + '</div>' +
+          '<div class="muted">' + fmtDate(e.date) + ((e.exposures&&e.exposures.length) ? ' · ' + esc(e.exposures.join(", ")) : '') + '</div>' +
+          (e.notes ? '<div>' + esc(e.notes) + '</div>' : '') +
+          '<div class="actions"><button class="small-btn danger" data-del-ex="' + e.id + '">Delete</button></div></div>';
+      }).join("")
+    : '<p class="empty">No exposure entries yet.</p>';
+}
+function renderSettings(){
+  var stSel = $("set-state"); if(stSel) stSel.value = selState();
+  var spl = $("set-pro-line"); if(spl) spl.textContent = promoStatusLine();
+  $("set-profession").value = state.profile.profession;
+  $("set-expiry").value = state.profile.certExpiry || "";
+  var ss = $("set-start"); if(ss) ss.value = (state.prefs && state.prefs.startScreen) || "auto";
+  var r = rulesFor(state.profile.profession);
+  $("rule-total").value = r.totalHours; $("rule-peds").value = r.pedsHours;
+  $("rule-cycle").value = r.cycleYears; $("rule-card").value = r.requiredCard;
+  renderTemplates(); renderProfiles();
+}
+function renderTemplates(){
+  var el = $("tpl-list"); if(!el) return;
+  var tpls = state.ruleTemplates || [];
+  el.innerHTML = tpls.length
+    ? tpls.map(function(t){
+        return '<div class="item"><div class="t">' + esc(t.name) + '</div>' +
+          '<div class="muted">' + esc(t.profession) + ' · ' + num(t.rules.totalHours) + ' hrs · ' +
+          num(t.rules.pedsHours) + ' peds · ' + num(t.rules.cycleYears) + '-yr cycle · card: ' + esc(t.rules.requiredCard) + '</div>' +
+          '<div class="actions"><button class="small-btn" data-tpl-apply="' + t.id + '">Apply</button>' +
+          '<button class="small-btn danger" data-tpl-del="' + t.id + '">Delete</button></div></div>';
+      }).join("")
+    : '<p class="empty">No templates saved yet.</p>';
+}
+function renderProfiles(){
+  var el = $("profile-list"); if(!el) return;
+  stashActive();
+  el.innerHTML = state.profileSets.map(function(p){
+    var n = (p.snap.certs||[]).length, active = p.id === state.activeProfileId;
+    return '<div class="item"><div class="t">' + esc(p.label) + (active ? ' <span class="badge ok">ACTIVE</span>' : '') + '</div>' +
+      '<div class="muted">' + esc((p.snap.profile && p.snap.profile.profession) || "") + ' · ' + n +
+      (n===1 ? " credential" : " credentials") + '</div>' +
+      (active ? '' : '<div class="actions"><button class="small-btn" data-prof-switch="' + p.id + '">Switch to this profile</button>' +
+      '<button class="small-btn danger" data-prof-del="' + p.id + '">Delete</button></div>') + '</div>';
+  }).join("");
+  var act = activeSet(state);
+  if(act) $("pf-rename").value = act.label;
+  var pro = isPro();
+  $("profile-add-block").classList.toggle("hidden", !pro);
+  $("profile-rename-block").classList.toggle("hidden", !pro);
+}
+function buildPrintReport(){
+  var rows = state.exposures.slice().sort(function(a,b){return a.date<b.date?-1:1;}).map(function(e){
+    return "<tr><td>" + esc(e.date) + "</td><td>" + esc(e.type) + "</td><td>" + esc((e.exposures||[]).join("; ")) + "</td><td>" + esc(e.notes||"") + "</td></tr>";
+  }).join("");
+  $("printArea").innerHTML = "<h2>Responder Wallet — Lifetime Exposure Record</h2>" +
+    "<p>Profession: " + esc(state.profile.profession) + " · Generated " + new Date().toLocaleDateString() +
+    " · " + state.exposures.length + " entries</p>" +
+    "<table><tr><th>Date</th><th>Incident Type</th><th>Exposures</th><th>Notes</th></tr>" + rows + "</table>" +
+    "<p style='font-size:11px'>Personal record-keeping only — not legal advice. No patient identifiers are recorded in this log.</p>";
+}
+
+/* ---------- v1.1 — Pro screen + billing glue ---------- */
+function renderPro(){
+  var buy = $("pro-buy"), note = $("pro-note"), status = $("pro-status");
+  if(!buy || !status) return;
+  var t = state.tier || {};
+  var b = window.__billing || { status:"unknown" };
+  $("sheet-pro-label").textContent = isPro() ? "Responder Wallet Pro ✓" : "Responder Wallet Pro";
+  if(t.legacy){
+    status.innerHTML = '✓ <b>Full access — grandfathered.</b> This device held Responder Wallet records before the Pro tier existed, so everything stays unlocked permanently. No purchase needed, ever.';
+    buy.classList.add("hidden"); $("pro-restore").classList.add("hidden");
+    note.textContent = "CE Tracker, attachments, unlimited credentials, multiple profiles and the compliance report are all yours.";
+    return;
+  }
+  if(t.promo && !t.proOwned){
+    status.innerHTML = '✓ <b>Pro — promo code.</b> Full access on this device was unlocked with a promo code. It does not expire, and a purchase restore never removes it.';
+    buy.classList.add("hidden"); $("pro-restore").classList.remove("hidden");
+    note.textContent = "Signed in with the same Google account on another device? Restore re-checks App Store there.";
+    return;
+  }
+  if(isPro()){
+    status.innerHTML = '✓ <b>Pro is unlocked on this device.</b> Every feature above is yours — thank you.';
+    buy.classList.add("hidden"); $("pro-restore").classList.remove("hidden");
+    note.textContent = "Signed in with the same Google account on another device? Restore re-checks App Store there.";
+    return;
+  }
+  status.innerHTML = 'You are on the <b>free tier</b>: cert tracking with expiry alerts (first ' + FREE_CERT_LIMIT +
+    ' credentials), the Exposure Log, full backup/restore, and the complete AHA Reference.';
+  buy.classList.remove("hidden"); $("pro-restore").classList.remove("hidden");
+  if(!window.BillingBridge){ buy.textContent = "Unlock Pro — $0.99"; note.textContent = "Purchases run through App Store in the Play Store version of the app."; }
+  else if(b.status === "ready"){ buy.textContent = "Unlock Pro — " + (b.price || "$0.99"); note.textContent = "One-time purchase through App Store — no subscription. Restores free on your other devices."; }
+  else if(b.status === "unavailable"){ buy.textContent = "Unlock Pro — $0.99"; note.textContent = "App Store billing isn't reachable on this device right now, so the button can't complete a purchase yet. Nothing is faked: in the Play Store release this same button checks out for real."; }
+  else { buy.textContent = "Unlock Pro — $0.99"; note.textContent = "Checking App Store billing…"; }
+}
+window.__onBilling = function(json){
+  try{
+    var b = JSON.parse(json); window.__billing = b;
+    if(b.owned && state.tier && !state.tier.proOwned){ state.tier.proOwned = true; save(); }
+  }catch(e){}
+  if(state.onboarded) render();
+};
+function billingKick(){ if(window.BillingBridge){ try{ BillingBridge.refresh(); }catch(e){} } }
+setTimeout(billingKick, 600);
+
+/* ---------- v1.1 — document attachments (Pro) ---------- */
+var attForm = { cert:{touched:false, att:null}, ce:{touched:false, att:null} };
+var MAX_ATT_BYTES = 700 * 1024;
+function processAttachment(file, cb){
+  if(!file){ cb(null); return; }
+  if(file.type && file.type.indexOf("image/") === 0){
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function(){
+      try{
+        var max = 1000, w = img.width || max, h = img.height || max;
+        var scale = Math.min(1, max / Math.max(w, h));
+        var cv = document.createElement("canvas");
+        cv.width = Math.max(1, Math.round(w * scale)); cv.height = Math.max(1, Math.round(h * scale));
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url);
+        cb({ name: file.name || "photo.jpg", kind: "image", data: cv.toDataURL("image/jpeg", 0.72) });
+      }catch(e){ URL.revokeObjectURL(url); cb(null); }
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); cb(null); };
+    img.src = url;
+  } else {
+    if(file.size > MAX_ATT_BYTES){
+      alert("That file is too large to store on this device (about 700 KB max). It was not attached.");
+      cb(null); return;
+    }
+    var rd = new FileReader();
+    rd.onload = function(){ cb({ name: file.name || "document.pdf", kind: "pdf", data: String(rd.result || "") }); };
+    rd.onerror = function(){ cb(null); };
+    rd.readAsDataURL(file);
+  }
+}
+function renderAttPreview(kind){
+  var box = $(kind + "-att-preview"); if(!box) return;
+  var att = attForm[kind].att;
+  if(!att){ box.innerHTML = ""; return; }
+  box.innerHTML = (att.kind === "image" ? '<img class="attthumb" src="' + att.data + '" alt="Attachment preview">' : '') +
+    '<div class="attname">📎 ' + esc(att.name) + '</div>' +
+    '<button class="small-btn danger" type="button" data-att-remove="' + kind + '">Remove attachment</button>';
+}
+function applyAttForm(kind, record){
+  if(!attForm[kind].touched) return;
+  if(attForm[kind].att) record.attachment = attForm[kind].att; else delete record.attachment;
+}
+function resetAttForm(kind){
+  attForm[kind] = { touched:false, att:null };
+  var inp = $(kind + "-att"); if(inp) inp.value = "";
+  renderAttPreview(kind);
+}
+var currentAtt = null;
+function openAttachment(kind, id){
+  var recs = kind === "cert" ? state.certs : state.ceEntries;
+  var r = recs.filter(function(x){ return x.id === id; })[0];
+  if(!r || !r.attachment) return;
+  currentAtt = r.attachment;
+  $("attTitle").textContent = kind === "cert" ? "Card attachment" : "Course certificate";
+  var img = $("attImg");
+  if(currentAtt.kind === "image"){ img.src = currentAtt.data; img.classList.remove("hidden"); }
+  else { img.removeAttribute("src"); img.classList.add("hidden"); }
+  $("attName").textContent = "📎 " + currentAtt.name;
+  $("attScrim").hidden = false;
+}
+
+/* ---------- v1.1 — printable compliance report (Pro) + native print ---------- */
+function printPage(){
+  if(window.AndroidBridge && AndroidBridge.printPage){ AndroidBridge.printPage(); }
+  else window.print();
+}
+function buildComplianceReport(){
+  var c = computeCE();
+  var cycleStart = parseDate(state.profile.certExpiry);
+  if(cycleStart){ cycleStart.setFullYear(cycleStart.getFullYear() - c.rules.cycleYears); }
+  function row(k, req, got, ok){
+    return "<tr><td>" + k + "</td><td>" + req + "</td><td>" + got + "</td><td>" + (ok ? "✓ Met" : "✗ Not yet") + "</td></tr>";
+  }
+  var certRows = state.certs.slice().sort(function(a,b){ return a.expiry<b.expiry?-1:1; }).map(function(ct){
+    var b = alertBadge(ct);
+    return "<tr><td>" + esc(ct.name) + "</td><td>" + esc(ct.issuer||"") + "</td><td>" + esc(ct.number||"") +
+      "</td><td>" + fmtDate(ct.expiry) + "</td><td>" + esc(b.label) + "</td></tr>";
+  }).join("");
+  var ceRows = state.ceEntries.slice().sort(function(a,b){ return a.date<b.date?-1:1; }).map(function(e){
+    return "<tr><td>" + esc(e.date) + "</td><td>" + esc(e.title) + "</td><td>" + esc(e.provider||"") +
+      "</td><td>" + num(e.hours) + "</td><td>" + num(e.pedsHours) + "</td></tr>";
+  }).join("");
+  $("printArea").innerHTML =
+    "<h2>Responder Wallet — Compliance Report</h2>" +
+    "<p>" + esc(activeSet(state).label) + " · " + esc(state.profile.profession) + ", " + esc(stateName(selState())) + " · Generated " + new Date().toLocaleDateString() + "</p>" +
+    "<p>Cycle: " + (cycleStart ? fmtDate(cycleStart.toISOString().slice(0,10)) : "—") + " → " + fmtDate(state.profile.certExpiry) +
+    " · " + (c.daysToExpiry===null ? "—" : c.daysToExpiry) + " days to certification expiration</p>" +
+    "<p><b>Overall: " + (c.compliant ? "COMPLIANT on what you've logged" : "NOT YET COMPLIANT — see below") + "</b></p>" +
+    "<h3>Continuing education</h3>" +
+    "<table><tr><th>Requirement</th><th>Required</th><th>Logged</th><th>Status</th></tr>" +
+    row("Total CE hours", c.rules.totalHours, c.total, c.deficitTotal<=0) +
+    row("Pediatric hours", c.rules.pedsHours, c.peds, c.deficitPeds<=0) +
+    row(esc(c.cardName) + " card current", "Current", c.cardCert ? fmtDate(c.cardCert.expiry) : "Not in wallet", c.cardCurrent) +
+    "</table>" +
+    (state.ceEntries.length ? "<h3>CE entries</h3><table><tr><th>Date</th><th>Course</th><th>Provider</th><th>Hours</th><th>Peds</th></tr>" + ceRows + "</table>" : "") +
+    "<h3>Credentials</h3>" +
+    (state.certs.length ? "<table><tr><th>Credential</th><th>Issuer</th><th>Number</th><th>Expires</th><th>Status</th></tr>" + certRows + "</table>" : "<p>No credentials recorded.</p>") +
+    "<p>Exposure Log: " + state.exposures.length + " lifetime entries (the full exposure record prints separately, from the Exposure Log).</p>" +
+    "<p style='font-size:11px'>Personal record-keeping only. Responder Wallet is not a CE provider, does not report to CE Broker, and is not affiliated with the Florida Department of Health, CE Broker, NREMT, or any state EMS office. Verify your official record with CE Broker and your certification status with the issuing body.</p>";
+}
+function doReport(){ if(!isPro()){ proGate(); return; } buildComplianceReport(); printPage(); }
+
+/* ---------- Events ---------- */
+$("ob-profession").addEventListener("change", function(){
+  $("ob-card-label").textContent = (this.value==="EMT" ? "CPR" : "ACLS") +
+    " card expiration date (optional — appears in your Cert Wallet)";
+});
+$("ob-save").addEventListener("click", function(){
+  var prof = $("ob-profession").value, expiry = $("ob-expiry").value;
+  if(!expiry){ alert("Please enter your certification expiration date."); return; }
+  var obState = ($("ob-state") && $("ob-state").value) || "FL";
+  var obSd = stateByAbbr(obState);
+  state.profile.profession = prof; state.profile.certExpiry = expiry; state.profile.state = obState; state.onboarded = true;
+  var licName = (obSd ? obSd.name : "Florida") + " " + prof + " Certification";
+  if(!state.certs.some(function(c){return c.name===licName;}))
+    state.certs.push({id:uid(), name:licName, issuer:(obSd ? obSd.office : "Florida Department of Health"), number:"", expiry:expiry, auto:true, jurisdiction:obState});
+  var cardExpiry = $("ob-card-expiry").value, cardName = rulesFor(prof).requiredCard;
+  if(cardExpiry && !state.certs.some(function(c){return c.name===cardName;}))
+    state.certs.push({id:uid(), name:cardName, issuer:"", number:"", expiry:cardExpiry, auto:true});
+  var set0 = activeSet(state);
+  if(set0 && state.profileSets.length===1) set0.label = prof;
+  obReturnProfileId = null;
+  stashActive();
+  save(); render(); switchView("dashboard");
+});
+/* v1.3.1: abandon a newly added profile's setup and return to the
+   profile the user came from (the new profile stays saved, un-onboarded,
+   and can be finished later from Info / Settings). */
+$("ob-cancel").addEventListener("click", function(){
+  if(!obReturnProfileId) return;
+  var t = obReturnProfileId; obReturnProfileId = null;
+  switchProfile(t);
+});
+document.querySelectorAll("#tabs button").forEach(function(b){
+  b.addEventListener("click", function(){ switchView(b.getAttribute("data-view")); });
+});
+$("dash-backup-btn").addEventListener("click", function(){ switchView("backup"); });
+
+$("ce-save").addEventListener("click", function(){
+  if(!isPro()){ proGate(); return; }
+  var entry = { date:$("ce-date").value, title:$("ce-title").value.trim(), provider:$("ce-provider").value.trim(),
+                hours:num($("ce-hours").value), pedsHours:num($("ce-peds").value), cardFlag:$("ce-cardflag").checked };
+  if(!entry.date || !entry.title){ alert("A CE entry needs at least a date and a course title."); return; }
+  if(entry.pedsHours > entry.hours){ alert("Pediatric hours are part of the total — they can't be more than the course hours."); return; }
+  var savedRec;
+  if(editingCE){ var old = state.ceEntries.filter(function(e){return e.id===editingCE;})[0];
+    Object.keys(entry).forEach(function(k){ old[k]=entry[k]; }); editingCE=null; savedRec = old;
+    $("ce-form-title").textContent="Add a CE entry"; $("ce-cancel-edit").classList.add("hidden"); }
+  else { entry.id = uid(); state.ceEntries.push(entry); savedRec = entry; }
+  applyAttForm("ce", savedRec);
+  $("ce-date").value=""; $("ce-title").value=""; $("ce-provider").value="";
+  $("ce-hours").value=""; $("ce-peds").value=""; $("ce-cardflag").checked=false;
+  if(!save() && savedRec.attachment){ delete savedRec.attachment; save();
+    alert("That attachment is too large for this device's storage — the entry was saved without it."); }
+  resetAttForm("ce");
+  render();
+});
+$("ce-cancel-edit").addEventListener("click", function(){ editingCE=null; $("ce-form-title").textContent="Add a CE entry";
+  $("ce-cancel-edit").classList.add("hidden"); $("ce-title").value=""; resetAttForm("ce"); });
+
+$("cert-save").addEventListener("click", function(){
+  var ct = { name:$("cert-name").value.trim(), issuer:$("cert-issuer").value.trim(),
+             number:$("cert-number").value.trim(), expiry:$("cert-expiry").value,
+             jurisdiction: ($("cert-state") && $("cert-state").value) || "" };
+  if(!ct.name || !ct.expiry){ alert("A certificate needs a name and an expiration date."); return; }
+  if(!editingCert && !isPro() && state.certs.length >= FREE_CERT_LIMIT){ proGate(); return; }
+  var savedRec;
+  if(editingCert){ var old = state.certs.filter(function(c){return c.id===editingCert;})[0];
+    Object.keys(ct).forEach(function(k){ old[k]=ct[k]; }); editingCert=null; savedRec = old;
+    $("cert-form-title").textContent="Add a certificate"; $("cert-cancel-edit").classList.add("hidden"); }
+  else { ct.id = uid(); state.certs.push(ct); savedRec = ct; }
+  applyAttForm("cert", savedRec);
+  $("cert-name").value=""; $("cert-issuer").value=""; $("cert-number").value=""; $("cert-expiry").value="";
+  if($("cert-state")) $("cert-state").value = selState(); hideNremtHint();
+  if(!save() && savedRec.attachment){ delete savedRec.attachment; save();
+    alert("That attachment is too large for this device's storage — the certificate was saved without it."); }
+  resetAttForm("cert");
+  render();
+});
+$("cert-cancel-edit").addEventListener("click", function(){ editingCert=null; $("cert-form-title").textContent="Add a certificate";
+  $("cert-cancel-edit").classList.add("hidden"); $("cert-name").value=""; resetAttForm("cert"); });
+
+$("ex-save").addEventListener("click", function(){
+  var exps = [];
+  document.querySelectorAll("#ex-checks input:checked").forEach(function(cb){ exps.push(cb.value); });
+  var e = { id:uid(), date:$("ex-date").value, type:$("ex-type").value, exposures:exps, notes:$("ex-notes").value.trim() };
+  if(!e.date){ alert("Please pick the date of the incident."); return; }
+  state.exposures.push(e);
+  $("ex-notes").value=""; document.querySelectorAll("#ex-checks input:checked").forEach(function(cb){ cb.checked=false; });
+  save(); render();
+});
+function doCSV(){ download("exposure-log.csv", buildExposureCSV(), "text/csv"); }
+function doPrint(){ buildPrintReport(); printPage(); }
+$("ex-csv").addEventListener("click", doCSV); $("bk-csv").addEventListener("click", doCSV);
+$("ex-print").addEventListener("click", doPrint); $("bk-print").addEventListener("click", doPrint);
+
+$("bk-export").addEventListener("click", function(){ download("responder-wallet-backup.json", buildBackupJSON(), "application/json");
+  $("bk-msg").innerHTML = '<span class="good">Backup downloaded.</span> Keep that file somewhere safe — it is your complete record.'; });
+$("bk-import").addEventListener("click", function(){
+  var f = $("bk-file").files && $("bk-file").files[0];
+  if(!f){ $("bk-msg").innerHTML = '<span class="deficit">Choose a backup file first.</span>'; return; }
+  var reader = new FileReader();
+  reader.onload = function(){ try{ applyImport(String(reader.result)); switchView("dashboard");
+      $("bk-msg").innerHTML = '<span class="good">Backup restored.</span>'; }
+    catch(err){ $("bk-msg").innerHTML = '<span class="deficit">Restore failed: ' + esc(err.message) + '</span>'; } };
+  reader.readAsText(f);
+});
+
+$("set-save").addEventListener("click", function(){
+  state.profile.profession = $("set-profession").value;
+  state.profile.certExpiry = $("set-expiry").value; save(); render();
+});
+$("rule-save").addEventListener("click", function(){
+  if(!isPro()){ proGate(); return; }
+  var r = rulesFor(state.profile.profession);
+  r.totalHours = num($("rule-total").value); r.pedsHours = num($("rule-peds").value);
+  r.cycleYears = num($("rule-cycle").value) || 2; r.requiredCard = $("rule-card").value.trim() || r.requiredCard;
+  state.rules[state.profile.profession] = r; save(); render();
+  $("rule-msg").textContent = "Rules saved for " + state.profile.profession + ".";
+});
+$("wipe").addEventListener("click", function(){
+  if(window.confirm && !confirm("Erase ALL Responder Wallet data on this device? Export a backup first if you need it.")) return;
+  state = defaultState(); ensureAll(state);
+  resetAttForm("cert"); resetAttForm("ce");
+  save(); render();
+});
+
+/* ---------- v1.1 handlers: Pro, gates, attachments, templates, profiles ---------- */
+$("dash-ce-unlock").addEventListener("click", function(){ switchView("pro"); });
+$("ce-gate-unlock").addEventListener("click", function(){ switchView("pro"); });
+$("bk-report").addEventListener("click", doReport);
+$("pro-buy").addEventListener("click", function(){
+  if(isPro()) return;
+  if(window.BillingBridge && window.__billing && window.__billing.status === "ready"){ BillingBridge.buy(); }
+  else if(window.BillingBridge){ BillingBridge.refresh(); toastMsg("App Store billing isn't available on this device yet"); }
+  else toastMsg("Purchases run through App Store in the Play Store version");
+});
+$("pro-restore").addEventListener("click", function(){
+  if(window.BillingBridge){ BillingBridge.restore(); toastMsg("Checking your purchases…"); }
+  else toastMsg("Restore runs through App Store in the Play Store version");
+});
+["cert","ce"].forEach(function(kind){
+  $(kind + "-att").addEventListener("change", function(){
+    if(!isPro()){ this.value = ""; proGate(); return; }
+    var f = this.files && this.files[0]; if(!f) return;
+    processAttachment(f, function(att){ attForm[kind] = { touched:true, att:att }; renderAttPreview(kind); });
+  });
+});
+$("attClose").addEventListener("click", function(){ $("attScrim").hidden = true; });
+$("attScrim").addEventListener("click", function(e){ if(e.target === this) this.hidden = true; });
+$("attDownload").addEventListener("click", function(){
+  if(!currentAtt) return;
+  try{
+    fetch(currentAtt.data).then(function(r){ return r.blob(); }).then(function(b){
+      var url = URL.createObjectURL(b);
+      var a = document.createElement("a"); a.href = url; a.download = currentAtt.name || "attachment";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 500);
+    }).catch(function(){});
+  }catch(e){}
+});
+$("tpl-save").addEventListener("click", function(){
+  if(!isPro()){ proGate(); return; }
+  var name = $("tpl-name").value.trim();
+  if(!name){ alert("Give the template a name first."); return; }
+  var prof = state.profile.profession;
+  state.ruleTemplates.push({ id: uid(), name: name, profession: prof,
+    rules: JSON.parse(JSON.stringify(rulesFor(prof))) });
+  $("tpl-name").value = "";
+  save(); render();
+  $("rule-msg").textContent = "Template saved for " + prof + ".";
+});
+$("np-add").addEventListener("click", function(){
+  if(!isPro()){ proGate(); return; }
+  var label = $("np-label").value.trim();
+  if(!label){ alert("Give the new profile a label first."); return; }
+  stashActive();
+  var set = { id: uid(), label: label, snap: {
+    profile: { profession: $("np-profession").value, certExpiry: "" },
+    onboarded: false, certs: [], ceEntries: [], exposures: [] } };
+  state.profileSets.push(set);
+  $("np-label").value = "";
+  /* v1.3.1: remember where to return if the user abandons this setup. */
+  obReturnProfileId = state.activeProfileId;
+  switchProfile(set.id);
+  $("profile-msg").textContent = "Profile added — finish its setup to start using it.";
+});
+$("pf-rename-btn").addEventListener("click", function(){
+  if(!isPro()){ proGate(); return; }
+  var label = $("pf-rename").value.trim();
+  if(!label){ alert("The label can't be empty."); return; }
+  activeSet(state).label = label;
+  save(); render();
+});
+function switchProfile(id){
+  if(id === state.activeProfileId) return;
+  /* v1.3.1: screen history belongs to the profile session — never carry a
+     stale stack (or a stale currentView) across a profile switch. */
+  navStack = []; currentView = null;
+  stashActive();
+  var set = state.profileSets.filter(function(p){ return p.id === id; })[0];
+  if(!set) return;
+  var snap = JSON.parse(JSON.stringify(set.snap));
+  state.profile = snap.profile; state.onboarded = snap.onboarded;
+  ensureV13(state);
+  state.certs = snap.certs || []; state.ceEntries = snap.ceEntries || []; state.exposures = snap.exposures || [];
+  state.activeProfileId = id;
+  editingCE = null; editingCert = null;
+  resetAttForm("cert"); resetAttForm("ce");
+  save(); render();
+  if(state.onboarded) switchView("dashboard");
+}
+
+/* list edit/delete (event delegation) */
+document.addEventListener("click", function(ev){
+  var t = ev.target, id;
+  if(t.getAttribute("data-del-ce")){ id=t.getAttribute("data-del-ce");
+    state.ceEntries = state.ceEntries.filter(function(e){return e.id!==id;}); save(); render(); }
+  if(t.getAttribute("data-edit-ce")){ id=t.getAttribute("data-edit-ce");
+    if(!isPro()){ proGate(); return; }
+    var e = state.ceEntries.filter(function(x){return x.id===id;})[0]; if(!e) return;
+    editingCE=id; $("ce-date").value=e.date; $("ce-title").value=e.title; $("ce-provider").value=e.provider||"";
+    $("ce-hours").value=e.hours; $("ce-peds").value=e.pedsHours; $("ce-cardflag").checked=!!e.cardFlag;
+    attForm.ce = { touched:false, att: e.attachment || null }; renderAttPreview("ce");
+    $("ce-form-title").textContent="Edit CE entry"; $("ce-cancel-edit").classList.remove("hidden"); switchView("ce"); }
+  if(t.getAttribute("data-del-cert")){ id=t.getAttribute("data-del-cert");
+    state.certs = state.certs.filter(function(c){return c.id!==id;}); save(); render(); }
+  if(t.getAttribute("data-edit-cert")){ id=t.getAttribute("data-edit-cert");
+    var c = state.certs.filter(function(x){return x.id===id;})[0]; if(!c) return;
+    editingCert=id; $("cert-name").value=c.name; $("cert-issuer").value=c.issuer||"";
+    $("cert-number").value=c.number||""; $("cert-expiry").value=c.expiry;
+    if($("cert-state")) $("cert-state").value = c.jurisdiction || selState(); toggleNremtHint(c.name);
+    attForm.cert = { touched:false, att: c.attachment || null }; renderAttPreview("cert");
+    $("cert-form-title").textContent="Edit certificate"; $("cert-cancel-edit").classList.remove("hidden"); switchView("certs"); }
+  if(t.getAttribute("data-del-ex")){ id=t.getAttribute("data-del-ex");
+    state.exposures = state.exposures.filter(function(x){return x.id!==id;}); save(); render(); }
+  /* v1.1 delegation */
+  if(t.getAttribute("data-att-view")){ openAttachment(t.getAttribute("data-att-view"), t.getAttribute("data-att-id")); }
+  if(t.getAttribute("data-att-remove")){ var kind=t.getAttribute("data-att-remove");
+    attForm[kind] = { touched:true, att:null }; renderAttPreview(kind); }
+  if(t.getAttribute("data-prof-switch")){ switchProfile(t.getAttribute("data-prof-switch")); }
+  if(t.getAttribute("data-prof-del")){ id=t.getAttribute("data-prof-del");
+    if(state.profileSets.length<=1) return;
+    if(!t.dataset.armed){ t.dataset.armed="1"; t.textContent="Tap again to delete"; return; }
+    state.profileSets = state.profileSets.filter(function(p){return p.id!==id;}); save(); render(); }
+  if(t.getAttribute("data-tpl-apply")){ id=t.getAttribute("data-tpl-apply");
+    if(!isPro()){ proGate(); return; }
+    var tp = (state.ruleTemplates||[]).filter(function(x){return x.id===id;})[0]; if(!tp) return;
+    state.rules[tp.profession] = JSON.parse(JSON.stringify(tp.rules));
+    save(); render(); $("rule-msg").textContent = "Template applied to " + tp.profession + "."; }
+  if(t.getAttribute("data-tpl-del")){ id=t.getAttribute("data-tpl-del");
+    state.ruleTemplates = (state.ruleTemplates||[]).filter(function(x){return x.id!==id;}); save(); render(); }
+});
+
+/* ---------- v1.2 — Landing page + start-screen preference ---------- */
+function openLanding(){
+  var l = $("view-landing"); if(!l) return;
+  /* v1.3.1: remember where the user was reading so leaving the Welcome
+     page returns them to that spot, not the top of the screen. */
+  window.__landY = window.scrollY || 0;
+  $("land-start").classList.toggle("hidden", !!state.onboarded);
+  $("land-open").classList.toggle("hidden", !state.onboarded);
+  l.classList.remove("hidden");
+  $("view-onboarding").classList.add("hidden");
+  $("main").classList.add("hidden");
+  window.scrollTo(0,0);
+}
+function closeLanding(view){
+  $("view-landing").classList.add("hidden");
+  render();
+  if(state.onboarded){
+    /* v1.3.1: restore the underlying view's scroll BEFORE switchView
+       records it, so the history entry for the view we came from carries
+       the position the user actually left it at (not the Welcome page's
+       own scroll); the chosen destination itself opens at its top. */
+    window.scrollTo(0, window.__landY || 0);
+    switchView(view || "dashboard");
+  }
+}
+function shouldOpenLanding(){
+  var pref = (state.prefs && state.prefs.startScreen) || "auto";
+  if(pref === "landing") return true;
+  if(pref === "home") return false;
+  /* auto: fresh installs land on the Welcome page; installs that already
+     hold records keep opening to their wallet home — habit preserved,
+     and the Welcome page stays one tap away (More sheet / Home card). */
+  return !state.onboarded;
+}
+function bootView(){ if(shouldOpenLanding()) openLanding(); }
+$("land-start").addEventListener("click", function(){ closeLanding(); });
+$("land-open").addEventListener("click", function(){ closeLanding("dashboard"); });
+$("land-ref").addEventListener("click", function(){
+  if(state.onboarded){ closeLanding("reference"); }
+  else { closeLanding(); toastMsg("Quick setup first — the AHA Reference is under More right after"); }
+});
+$("dash-ref-btn").addEventListener("click", function(){ switchView("reference"); });
+$("dash-guide-btn").addEventListener("click", function(){ openLanding(); });
+$("ref-certs-btn").addEventListener("click", function(){ switchView("certs"); });
+$("sheet-landing").addEventListener("click", function(){
+  $("moreScrim").hidden = true; openLanding();
+});
+$("set-start").addEventListener("change", function(){
+  ensureV12(state);
+  state.prefs.startScreen = this.value;
+  save(); toastMsg("Start screen preference saved");
+});
+
+/* ---------- v1.2 — AHA Reference practice scenario ----------
+   Structure and the seed record ("Unresponsive Adult in a Park") carried
+   over from Jim's Base44 "Quick AHA" app (captured 2026-11-17); every
+   step, option and feedback line rebuilt to the 2025 AHA guidelines —
+   the Base44 page copy was unrecoverable and a year old besides. The
+   scenario runs in memory only: it is a training aid, not a record, so
+   it never touches the backup schema. */
+var SCENARIO = {
+  title: "Unresponsive Adult in a Park",
+  description: "Practice responding to an adult who has collapsed in a public place.",
+  initialPrompt: "You are walking in a park and see an adult collapse. The scene is safe. What is your first action?",
+  steps: {
+    start: { prompt: "You approach the person. They are unresponsive and only gasping. What do you do next?",
+      options: [
+        { text: "Call 911 (or send someone) and send for an AED — then start compressions", next: "cpr", correct: true,
+          feedback: "Correct. Early activation and an early AED drive survival — and gasping is not normal breathing: this is cardiac arrest until proven otherwise." },
+        { text: "Start chest compressions right away", next: "cpr", correct: false,
+          feedback: "Compressions matter most — but don't skip activation. Call 911 on speakerphone (or send a bystander) and get an AED coming while you start. Alone with no phone, start compressions and activate as soon as you can." },
+        { text: "Check for a pulse for up to a minute before deciding", next: "cpr", correct: false,
+          feedback: "Don't burn a minute. Even trained responders check breathing and pulse together for no more than 10 seconds — and if you're not sure, start compressions. Delay costs more than an unnecessary round of compressions." }
+      ]},
+    cpr: { prompt: "You begin high-quality chest compressions. An AED arrives. What is your immediate priority?",
+      options: [
+        { text: "Apply the AED pads and follow its prompts", next: "post", correct: true,
+          feedback: "Correct! Use the AED as soon as it is available. Turn it on, bare the chest, place the pads as pictured and follow the voice prompts — early defibrillation is the best chance of a successful outcome." },
+        { text: "Finish your full 2-minute cycle of compressions first", next: "post", correct: false,
+          feedback: "Pads can go on during compressions when a second rescuer is there — but don't delay analysis to finish a cycle. A few seconds' pause for the AED is worth it; keep total interruptions under 10 seconds." }
+      ]},
+    post: { prompt: "The AED delivers a shock. What do you do the instant the shock is in?",
+      options: [
+        { text: "Resume compressions immediately and go a full 2 minutes", next: "end", correct: true,
+          feedback: "Correct. Compressions restart the instant the shock lands — no pulse check, no pause. The AED will prompt the next analysis after 2 minutes of CPR." },
+        { text: "Check for a pulse to see whether the shock worked", next: "end", correct: false,
+          feedback: "Not yet. A pulse check right after a shock wastes the perfusion you just built. Resume compressions for 2 minutes — rhythm and pulse checks happen at the AED's next analysis prompt." }
+      ]},
+    end: { prompt: "You followed the AED prompts and continued CPR until help arrived. Great job!", options: [] }
+  }
+};
+var scn = null;
+function scnStart(){ scn = { step: "start", picks: [], picked: null }; renderScenario(); }
+function scnPick(i){
+  if(!scn || scn.picked !== null) return;
+  var step = SCENARIO.steps[scn.step];
+  if(!step || !step.options[i]) return;
+  scn.picked = i;
+  scn.picks.push({ step: scn.step, idx: i, correct: !!step.options[i].correct });
+  renderScenario();
+}
+function scnNext(){
+  if(!scn || scn.picked === null) return;
+  var step = SCENARIO.steps[scn.step];
+  scn.step = step.options[scn.picked].next;
+  scn.picked = null;
+  renderScenario();
+}
+function renderScenario(){
+  var area = $("scn-area"); if(!area) return;
+  if(!scn){
+    area.innerHTML = '<p><b>' + esc(SCENARIO.title) + '</b></p><p>' + esc(SCENARIO.description) + '</p>' +
+      '<p>' + esc(SCENARIO.initialPrompt) + '</p>' +
+      '<button class="btn" id="scn-begin" type="button">Begin the scenario</button>';
+    $("scn-begin").addEventListener("click", scnStart);
+    return;
+  }
+  var step = SCENARIO.steps[scn.step];
+  var html = '<p><b>' + esc(step.prompt) + '</b></p>';
+  if(step.options.length){
+    step.options.forEach(function(o, i){
+      html += '<button class="scn-opt' + (scn.picked === i ? ' picked' : '') + '" type="button" data-scn-opt="' + i + '"' +
+        (scn.picked !== null ? ' disabled' : '') + '>' + esc(o.text) + '</button>';
+    });
+    if(scn.picked !== null){
+      var o = step.options[scn.picked];
+      html += '<div class="feedback' + (o.correct ? '' : ' miss') + '">' + esc(o.feedback) + '</div>' +
+        '<button class="btn" id="scn-next" type="button">Continue</button>';
+    }
+  } else {
+    var total = scn.picks.length, good = scn.picks.filter(function(p){ return p.correct; }).length;
+    html += '<div class="feedback"><b>Debrief — ' + good + ' of ' + total + ' key decisions on the guideline path.</b>' +
+      '<ol class="howto"><li><b>Gasping isn\'t breathing.</b> Unresponsive + gasping = cardiac arrest until proven otherwise.</li>' +
+      '<li><b>Activate early, defibrillate early.</b> Compressions bridge the gap until the AED is on.</li>' +
+      '<li><b>After a shock, straight back on the chest</b> for a full 2 minutes — checks wait for the next analysis.</li></ol></div>' +
+      '<button class="btn" id="scn-again" type="button">Run it again</button>';
+  }
+  area.innerHTML = html;
+  area.querySelectorAll("[data-scn-opt]").forEach(function(b){
+    b.addEventListener("click", function(){ scnPick(parseInt(b.getAttribute("data-scn-opt"), 10)); });
+  });
+  var nx = $("scn-next"); if(nx) nx.addEventListener("click", scnNext);
+  var ag = $("scn-again"); if(ag) ag.addEventListener("click", scnStart);
+}
+
+/* cancer list + init */
+$("cancer-list").innerHTML = CANCERS_112_1816.map(function(c){ return "<li>" + esc(c) + "</li>"; }).join("");
+$("ex-date").value = new Date().toISOString().slice(0,10);
+render();
+renderScenario();
+bootView();
+
+/* exposed for hands-on verification */
+window.RW = { getState:function(){return state;}, computeCE:computeCE, alertBadge:alertBadge,
+              buildExposureCSV:buildExposureCSV, buildBackupJSON:buildBackupJSON, applyImport:applyImport,
+              rulesFor:rulesFor, DEFAULT_RULES:DEFAULT_RULES,
+              isPro:isPro, FREE_CERT_LIMIT:FREE_CERT_LIMIT, attForm:attForm,
+              processAttachment:processAttachment, buildComplianceReport:buildComplianceReport,
+              switchProfile:switchProfile, activeSet:activeSet,
+              /* v1.2 QC surface */
+              scnData:function(){ return SCENARIO; }, scnStart:scnStart, scnPick:scnPick, scnNext:scnNext,
+              scnGet:function(){ return scn; },
+              openLanding:openLanding, closeLanding:closeLanding, shouldOpenLanding:shouldOpenLanding };
+</script>
+
+<script>
+"use strict";
+/* ================= v1.3 wiring — states, links, promo, back ================= */
+function populateStateSelects(){
+  var opts = STATES.map(function(s){ return '<option value="' + s.abbr + '">' + esc(s.name) + '</option>'; }).join("");
+  ["ob-state", "set-state", "sr-state"].forEach(function(id){ var el = $(id); if(el) el.innerHTML = opts; });
+  var cs = $("cert-state");
+  if(cs) cs.innerHTML = '<option value="NAT">National (NREMT / AHA)</option>' + opts;
+  var cur = selState();
+  ["ob-state", "set-state", "sr-state"].forEach(function(id){ var el = $(id); if(el) el.value = cur; });
+  if(cs) cs.value = cur;
+}
+function setProfileState(v){
+  if(!stateByAbbr(v)) return;
+  state.profile.state = v;
+  stashActive(); save(); render(); renderStateRef();
+}
+function linkBlock(label, url){
+  var disp = url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  return '<div class="statelink" data-open-link="' + esc(url) + '"><span class="go">↗</span>' +
+    '<div class="lt">' + esc(label) + '</div><div class="lu">' + esc(disp) + '</div></div>';
+}
+function renderStateRef(){
+  var sd = stateByAbbr(selState()); if(!sd) return;
+  var srs = $("sr-state"); if(srs) srs.value = sd.abbr;
+  $("sr-office-name").textContent = sd.office;
+  $("sr-state-name2").textContent = sd.name;
+  var links = [ linkBlock("State EMS office", sd.officeUrl) ];
+  if(sd.certUrl && sd.certUrl !== sd.officeUrl) links.push(linkBlock("Certification & licensure", sd.certUrl));
+  if(sd.ceUrl && sd.ceUrl !== sd.officeUrl && sd.ceUrl !== sd.certUrl) links.push(linkBlock("Continuing education & renewal", sd.ceUrl));
+  $("sr-links").innerHTML = links.join("");
+  $("sr-summary").textContent = sd.summary;
+  if(sd.emt || sd.medic){
+    var lvlItem = function(label, lv){
+      if(!lv) return "";
+      var body = (lv.hours != null)
+        ? lv.hours + " hours of CE · " + lv.cycle + "-year renewal cycle"
+        : (lv.note || "");
+      var extra = (lv.hours != null && lv.note) ? '<div class="muted">' + esc(lv.note) + "</div>" : "";
+      return '<div class="item"><div class="t">' + label + '</div><div class="muted">' + esc(body) + "</div>" + extra + "</div>";
+    };
+    $("sr-hours").innerHTML = lvlItem("EMT", sd.emt) + lvlItem("Paramedic", sd.medic);
+  } else {
+    $("sr-hours").innerHTML = '<p class="muted">' + esc(sd.name) +
+      ' does not publish a single statewide CE total — it is set by your agency or follows the NREMT model below. Check with the state office (links above) or your agency well before your cycle ends.</p>';
+  }
+  $("sr-source").textContent = "Checked 2026-11-18 against " + sd.office + "'s official pages. Rules change — confirm with the office.";
+}
+/* Links: the app holds no INTERNET permission. A tap hands the URL to the
+   phone's browser through the native LinkBridge (ACTION_VIEW). */
+window.__lastLink = null;
+function rwOpenLink(url){
+  window.__lastLink = url;
+  if(window.LinkBridge && LinkBridge.openLink){ LinkBridge.openLink(url); }
+  else if(window.AndroidBridge && AndroidBridge.openLink){ AndroidBridge.openLink(url); }
+  else { window.open(url, "_blank"); }
+}
+document.addEventListener("click", function(ev){
+  var t = (ev.target && ev.target.closest) ? ev.target.closest("[data-open-link]") : null;
+  if(t) rwOpenLink(t.getAttribute("data-open-link"));
+});
+
+/* ---------- cert presets (NREMT first-class) ---------- */
+var CERT_PRESETS = {
+  "nremt-medic": { name: "NREMT — Paramedic", issuer: "National Registry of Emergency Medical Technicians (NREMT)", jurisdiction: "NAT" },
+  "nremt-emt":   { name: "NREMT — EMT",       issuer: "National Registry of Emergency Medical Technicians (NREMT)", jurisdiction: "NAT" },
+  "acls":        { name: "ACLS", issuer: "American Heart Association", jurisdiction: "NAT" },
+  "pals":        { name: "PALS", issuer: "American Heart Association", jurisdiction: "NAT" },
+  "bls":         { name: "BLS",  issuer: "American Heart Association", jurisdiction: "NAT" }
+};
+function toggleNremtHint(name){
+  var h = $("cert-nremt-hint"); if(!h) return;
+  h.classList.toggle("hidden", !(name && String(name).toUpperCase().indexOf("NREMT") === 0));
+}
+function hideNremtHint(){ var h = $("cert-nremt-hint"); if(h) h.classList.add("hidden"); }
+document.querySelectorAll("[data-cert-preset]").forEach(function(b){
+  b.addEventListener("click", function(){
+    var p = CERT_PRESETS[b.getAttribute("data-cert-preset")]; if(!p) return;
+    $("cert-name").value = p.name; $("cert-issuer").value = p.issuer;
+    if($("cert-state")) $("cert-state").value = p.jurisdiction;
+    toggleNremtHint(p.name);
+    $("cert-expiry").focus();
+  });
+});
+$("cert-name").addEventListener("input", function(){ toggleNremtHint(this.value); });
+
+/* ---------- promo UI (core lives in the main script) ---------- */
+
+/* ---------- state selects + entry points ---------- */
+["set-state", "sr-state"].forEach(function(id){
+  var el = $(id); if(el) el.addEventListener("change", function(){ setProfileState(this.value); });
+});
+$("dash-state-btn").addEventListener("click", function(){ switchView("stateref"); });
+$("set-state-btn").addEventListener("click", function(){ switchView("stateref"); });
+$("sr-nremt-btn").addEventListener("click", function(){
+  switchView("certs");
+  var p = CERT_PRESETS[state.profile.profession === "EMT" ? "nremt-emt" : "nremt-medic"];
+  $("cert-name").value = p.name; $("cert-issuer").value = p.issuer;
+  if($("cert-state")) $("cert-state").value = p.jurisdiction;
+  toggleNremtHint(p.name);
+});
+
+/* ---------- back controls + system Back ---------- */
+function landingBack(){
+  $("view-landing").classList.add("hidden");
+  render();
+  showView(currentView && currentView !== "landing" ? currentView : "dashboard", window.__landY || 0);
+}
+document.querySelectorAll("[data-backbtn]").forEach(function(b){
+  b.addEventListener("click", function(){ navBack(); });
+});
+var landBackBtn = $("land-back");
+if(landBackBtn) landBackBtn.addEventListener("click", function(){ if(state.onboarded) landingBack(); });
+window.__rwBack = function(){
+  var att = $("attScrim"); if(att && !att.hidden){ att.hidden = true; return true; }
+  var ms = $("moreScrim"); if(ms && !ms.hidden){ ms.hidden = true; return true; }
+  var land = $("view-landing");
+  if(land && !land.classList.contains("hidden")){
+    if(state.onboarded){ landingBack(); return true; }
+    return false;
+  }
+  /* v1.3.1: system Back on a newly added profile's setup cancels back to
+     the previous profile instead of popping history under a hidden main
+     (which looked dead) and then exiting the app. */
+  var ob = $("view-onboarding");
+  if(ob && !ob.classList.contains("hidden") && obReturnProfileId){
+    var t = obReturnProfileId; obReturnProfileId = null;
+    switchProfile(t); return true;
+  }
+  return navBack();
+};
+
+/* ---------- init ---------- */
+populateStateSelects();
+renderStateRef();
+if(landBackBtn) landBackBtn.classList.toggle("hidden", !state.onboarded);
+if(state.onboarded) render();
+/* v1.3.1: pin the navigation state at boot. When the app opens straight
+   to the wallet home (no landing), the dashboard is already visible by
+   HTML default — register it as the current view so the first drill-in
+   records it as the place Back returns to. */
+if(state.onboarded && $("view-landing").classList.contains("hidden")) showView("dashboard");
+
+/* QC / verification surface */
+if(window.RW){
+  RW.STATES = STATES; RW.NREMT_INFO = NREMT_INFO;
+  RW.stateByAbbr = stateByAbbr; RW.selState = selState; RW.setProfileState = setProfileState;
+  RW.renderStateRef = renderStateRef;
+  RW.navBack = navBack; RW.navStack = function(){ return navStack.map(function(e){ return e.v; }); };
+  RW.navStackY = function(){ return navStack.map(function(e){ return e.y; }); };
+  RW.currentView = function(){ return currentView; };
+  
+  RW.lastLink = function(){ return window.__lastLink; };
+  RW.rwBack = function(){ return window.__rwBack(); };
+  RW.toggleNremtHint = toggleNremtHint; RW.CERT_PRESETS = CERT_PRESETS;
+}
+</script>
+
+<script>
+/* Mergify Design Standard v1 — transitions.js (classic script, no modules,
+   no dependencies — safe to inline into a single-file offline app).
+   Exposes window.MergifyMotion:
+     .reduced()                 -> true if user prefers reduced motion
+     .swap(updateFn)            -> View Transitions API screen swap w/ fallback
+     .flip(parentEl, mutateFn)  -> FLIP list animator (add/remove/reorder)
+     .countUp(el, to, suffix)   -> animated dashboard number
+     .toast(message)            -> standard toast
+   The full MIT @formkit/auto-animate is vendored next to this file as
+   auto-animate.mjs for builds that use a bundler/module loader. This FLIP
+   implementation is the equivalent for single-file apps (where an ESM
+   import can't be inlined as a classic script): it covers the standard's
+   actual use — list add/remove/reorder at ~250ms, transform/opacity only.
+   Animate transform + opacity only. Respect reduced motion everywhere. */
+(function () {
+  "use strict";
+  var mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  function reduced() { return mq.matches; }
+
+  /* Screen swap: use the View Transitions API when present (Baseline 2025,
+     same-document), else run the update instantly. A running view
+     transition briefly blocks pointer input — keep updates synchronous
+     and fast; never wrap async/network work in swap(). */
+  function swap(updateFn) {
+    if (reduced() || typeof document.startViewTransition !== "function") {
+      updateFn();
+      return Promise.resolve();
+    }
+    try {
+      var vt = document.startViewTransition(function () { updateFn(); });
+      return (vt && vt.finished) ? vt.finished.catch(function () {}) : Promise.resolve();
+    } catch (e) { updateFn(); return Promise.resolve(); }
+  }
+
+  /* FLIP list animator. mutateFn() performs the DOM change (add, remove,
+     reorder children of parentEl). Surviving children glide from old to
+     new position; entering children rise in. Removed children are handled
+     by CSS fade-out only if the app keeps them one frame (see
+     motion.css .flip-leave) — the simple, robust default here is:
+     survivors glide, entrances animate, exits are instant.
+     For exit animations use the vendored AutoAnimate module instead. */
+  function flip(parent, mutateFn) {
+    if (reduced() || !parent) { mutateFn(); return; }
+    var first = new Map();
+    Array.prototype.forEach.call(parent.children, function (el) {
+      first.set(el, el.getBoundingClientRect());
+    });
+    mutateFn();
+    Array.prototype.forEach.call(parent.children, function (el) {
+      var f = first.get(el);
+      if (!f) { /* entering */
+        el.classList.add("flip-enter");
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () { el.classList.remove("flip-enter"); });
+        });
+        el.classList.add("flip-item");
+        return;
+      }
+      var l = el.getBoundingClientRect();
+      var dx = f.left - l.left, dy = f.top - l.top;
+      if (dx || dy) {
+        el.classList.add("flip-item");
+        el.style.transform = "translate(" + dx + "px," + dy + "px)";
+        el.style.transition = "none";
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            el.style.transition = "";
+            el.style.transform = "";
+          });
+        });
+      }
+    });
+  }
+
+  function countUp(el, to, suffix) {
+    suffix = suffix || "";
+    if (reduced()) { el.textContent = to + suffix; return; }
+    var dur = 500, t0 = null, from = 0;
+    function step(ts) {
+      if (!t0) t0 = ts;
+      var p = Math.min(1, (ts - t0) / dur);
+      var eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(from + (to - from) * eased) + suffix;
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  var CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+  function toast(message) {
+    var wrap = document.querySelector(".toast-wrap");
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.className = "toast-wrap";
+      document.body.appendChild(wrap);
+    }
+    var t = document.createElement("div");
+    t.className = "toast";
+    t.innerHTML = CHECK + "<span></span>";
+    t.lastChild.textContent = message;
+    wrap.appendChild(t);
+    setTimeout(function () {
+      t.style.transition = "opacity 200ms, transform 200ms";
+      t.style.opacity = "0"; t.style.transform = "translateY(8px)";
+      setTimeout(function () { t.remove(); }, 220);
+    }, 2200);
+  }
+
+  window.MergifyMotion = { reduced: reduced, swap: swap, flip: flip,
+                           countUp: countUp, toast: toast };
+})();
+</script>
+<script>
+/* Design Standard retrofit wiring: More sheet + View-Transition screen swaps.
+   Additive only — switchView itself is untouched except being wrapped by the
+   kit swap() (instant fallback, reduced-motion aware). */
+(function(){
+  "use strict";
+  var M = window.MergifyMotion;
+  if (M && typeof window.switchView === "function") {
+    var origSwitch = window.switchView;
+    window.switchView = function(name){ M.swap(function(){ origSwitch(name); }); };
+  }
+  var scrim = document.getElementById("moreScrim");
+  var moreBtn = document.getElementById("moreBtn");
+  function openSheet(){ if (scrim) scrim.hidden = false; }
+  function closeSheet(){ if (scrim) scrim.hidden = true; }
+  if (moreBtn) moreBtn.addEventListener("click", openSheet);
+  var closeBtn = document.getElementById("moreClose");
+  if (closeBtn) closeBtn.addEventListener("click", closeSheet);
+  if (scrim) scrim.addEventListener("click", function(e){ if (e.target === scrim) closeSheet(); });
+  document.querySelectorAll("[data-sheet-view]").forEach(function(b){
+    b.addEventListener("click", function(){
+      closeSheet();
+      if (moreBtn) moreBtn.classList.add("active");
+      window.switchView(b.getAttribute("data-sheet-view"));
+    });
+  });
+  document.querySelectorAll("#tabs button").forEach(function(b){
+    b.addEventListener("click", function(){ if (moreBtn) moreBtn.classList.remove("active"); });
+  });
+})();
+</script>
+</body>
+</html>
