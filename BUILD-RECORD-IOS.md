@@ -9,3 +9,5 @@ Stage: BUILDING (advanced from NOT STARTED on 2026-12-07, ios-port-push-daily).
 - Bundle ID com.mergifystudios.responderwallet (47TM24KZB9). Profile "Responder Wallet App Store" 4b324c0c-7ae4-4052-9910-446ac328bae6 (ACTIVE).
 - GitHub repo merg357/responder-wallet-ios created + pushed; 7 CI secrets set; compile-proof SUCCESS (47834885235).
 - Pricing: FREE + $0.99 pro_unlock IAP (Play parity; pro_unlock ACTIVE on Play). Next: ASC app record → IAP product → signed build → TestFlight → listing pack → submit.
+
+- ASC app record CREATED 2026-12-09: **6845266524** (Responder Wallet, bundle com.mergifystudios.responderwallet) — via scripted ASC web session (tunnel route, asc_create_app_tun2.py); verified by ASC API GET /v1/apps.
